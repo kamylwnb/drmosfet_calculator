@@ -1,4 +1,5 @@
 v2.5:
+- Waits for Back release before closing; removes the GUI viewport before freeing callbacks and state.
 - Shortened main keypad menu label and disabled invalid resistor-only input in capacitor mode.
 - Clear numbered form steps and direct Physics & waves menu access.
 - Doppler speed defaults to km/h with visible approach/recession toggle.
@@ -19,3 +20,4 @@ v2.2:
 - Direct access to powers, roots, parentheses and the previous result.
 - 28 electronics formulas, selectable input units, and a 64-bit base converter.
 - Polish language option retained.
+
