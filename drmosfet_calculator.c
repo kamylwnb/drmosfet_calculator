@@ -1228,7 +1228,7 @@ int32_t drmosfet_calculator_app(void *context) {
     Calculator app = {0};
     app.polish = load_language();
     app.lock = furi_mutex_alloc(FuriMutexTypeNormal);
-    app.queue = furi_message_queue_alloc(12, sizeof(InputEvent));
+    app.queue = furi_message_queue_alloc(32, sizeof(InputEvent));
     reset(&app);
     strcpy(app.ans, "0");
     app.row = 3;
@@ -1239,13 +1239,21 @@ int32_t drmosfet_calculator_app(void *context) {
     Gui *gui = furi_record_open(RECORD_GUI);
     gui_add_view_port(gui, vp, GuiLayerFullscreen);
     bool running = true;
+    bool exit_pending = false;
     InputEvent event;
     while (running) {
         if (furi_message_queue_get(app.queue, &event, FuriWaitForever) != FuriStatusOk)
             continue;
+        // The GUI routes the release back to the viewport that received the press.
+        // Keep the viewport registered until the entire Back key gesture ends.
+        if (exit_pending) {
+            if (event.key == InputKeyBack && event.type == InputTypeRelease)
+                running = false;
+            continue;
+        }
         furi_mutex_acquire(app.lock, FuriWaitForever);
         if (event.type == InputTypeLong && event.key == InputKeyBack)
-            running = false;
+            exit_pending = true;
         else if (event.type == InputTypeLong && app.page == PageProg &&
                  (event.key == InputKeyLeft || event.key == InputKeyRight)) {
             prog_change_base(&app, event.key == InputKeyRight ? next_base(app.base)
@@ -1272,15 +1280,15 @@ int32_t drmosfet_calculator_app(void *context) {
             if (event.key == InputKeyOk && event.type == InputTypeShort)
                 select_key(&app);
             else if (event.key == InputKeyBack && event.type == InputTypeShort)
-                running = back(&app);
+                exit_pending = !back(&app);
             else
                 navigate(&app, event.key);
         }
         furi_mutex_release(app.lock);
-        if (running)
+        if (running && !exit_pending)
             view_port_update(vp);
     }
-    view_port_enabled_set(vp, false);
+    // Removal synchronizes with GUI callbacks before freeing their context.
     gui_remove_view_port(gui, vp);
     view_port_free(vp);
     furi_record_close(RECORD_GUI);
