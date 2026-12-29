@@ -2,7 +2,7 @@
 
 A pocket calculator for Flipper Zero, built for electronics work and everyday mathematics.
 
-![Calculator](screenshots/calculator.png)
+![Calculator](screenshots/calculator-25.png)
 
 Install from [Flipper Lab](https://lab.flipper.net/apps/drmosfet_calculator) (catalog may lag the source version).
 
@@ -47,3 +47,4 @@ The calculator uses ideal circuit models and is not a substitute for measurement
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
