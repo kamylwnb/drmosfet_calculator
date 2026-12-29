@@ -107,6 +107,11 @@ int main(void) {
     expect("2^(-1)", "0.5");
     expect("sqrt(144)", "12");
     expect("sqrt(0)", "0");
+    expect("cbrt(64)", "4");
+    expect("cbrt(-8)", "-2");
+    expect("cbrt(0)", "0");
+    expect("cbrt(0.001)", "0.1");
+    expect("cbrt(64)+cbrt(-8)", "2");
     expect("abs(-3)", "3");
     expect("20%*150", "30");
     expect("sin(30)", "0.5");
@@ -194,6 +199,24 @@ int main(void) {
     sci(SciFactorial, 5, 0, 0, 1, "120", 0, 0);
     sci(SciPower, 2, 8, 0, 1, "256", 0, 0);
     sci(SciSqrt, 144, 0, 0, 1, "12", 0, 0);
+    sci(SciCbrt, -8, 0, 0, 1, "-2", 0, 0);
+    {
+        const double inputs[][3] = {{24,-56,0},{9,-26,0},{6,-7,0},{-3,2,0},{-7,6,0},{0,0,0},{3,0,0}};
+        const char *expected[][4] = {{"1296","64","-8","2"},{"196","27","-1","2"},{"20.25","8","-1","1"},{"0","-1","-2","1"},{"-3.7037037","-3","1","2"},{"0","0","0","0"},{"1","1","-1","0"}};
+        for (unsigned k = 0; k < sizeof(inputs)/sizeof(inputs[0]); k++) {
+            ScienceResult cr = {0};
+            assert(calc_science(SciCardano, inputs[k], &cr) == CalcOk);
+            assert(cr.count == 4);
+            for (unsigned i = 0; i < 4; i++) {
+                char out[CALC_OUT_CAP];
+                calc_format(cr.value[i], out);
+                if (strcmp(out, expected[k][i])) {
+                    fprintf(stderr, "Cardano case %u, slot %u got %s expected %s\n", k, i, out, expected[k][i]);
+                    assert(0);
+                }
+            }
+        }
+    }
     sci(SciSin, 30, 0, 0, 1, "0.5", 0, 0);
     sci(SciCos, 60, 0, 0, 1, "0.5", 0, 0);
     sci(SciTan, 45, 0, 0, 1, "1", 0, 0);
@@ -266,5 +289,50 @@ int main(void) {
     assert(!strcmp(cf, "4.7 nF"));
     assert(cap_decode("4R7", &pf) == CalcSyntax);
     assert(cap_decode("1001", &pf) == CalcSyntax);
-    puts("PASS 180 cases");
+    lab(28, 1000, 34.342, 20, "1111.11111");
+    lab(28, 1000, -34.342, 20, "909.090909");
+    lab(28, 1000, 0, -20, "1000");
+    lab(29, 100000000, 299.792458, 0, "100.00005");
+    lab(29, 100000000, -299.792458, 0, "-99.99995");
+    lab(29, 100000000, 0, 0, "0");
+    lab(30, 299792458, 0, 0, "1");
+    lab(31, 299792458, 0, 0, "0.25");
+    lab(32, 299792458, 0, 0, "0.5");
+    lab(33, 20, 0, 0, "343.42");
+    lab(33, -10, 0, 0, "325.24");
+    double bad[3] = {1000, 400, 20};
+    assert(lab_calculate(28, bad, &r) == CalcDomain);
+    bad[1] = -400;
+    assert(lab_calculate(28, bad, &r) == CalcDomain);
+    bad[1] = 0; bad[2] = 100;
+    assert(lab_calculate(28, bad, &r) == CalcDomain);
+    bad[1] = 299792458;
+    assert(lab_calculate(29, bad, &r) == CalcDomain);
+    bad[1] = -299792458;
+    assert(lab_calculate(29, bad, &r) == CalcDomain);
+    bad[0] = 0;
+    assert(lab_calculate(30, bad, &r) == CalcDomain);
+    bad[0] = -51;
+    assert(lab_calculate(33, bad, &r) == CalcDomain);
+    assert(lab_signed_input(28, 1) && lab_signed_input(28, 2));
+    assert(lab_signed_input(29, 1) && lab_signed_input(33, 0));
+    assert(!lab_signed_input(0, 0) && !lab_signed_input(28, 0));
+    assert(lab_unit_kind("v+/- [m/s]") == LabUnitSpeed);
+    assert(lab_unit_count(LabUnitSpeed) == 2);
+    assert(lab_unit_scale(LabUnitSpeed, 1, 36) == 10);
+    double received = 0, shift = 0;
+    double d1[3] = {1000, 10, 20};
+    assert(lab_doppler_details(28, d1, &received, &shift) == CalcOk);
+    assert(received > 1029.99220 && received < 1029.99221);
+    assert(shift > 29.99220 && shift < 29.99221);
+    d1[1] = -10;
+    assert(lab_doppler_details(28, d1, &received, &shift) == CalcOk && shift < 0);
+    double d2[3] = {433000000, 100, 0};
+    assert(lab_doppler_details(29, d2, &received, &shift) == CalcOk);
+    assert(shift > 144.43327 && shift < 144.43329);
+    assert(received > 433000144.43327 && received < 433000144.43329);
+    d2[1] = -100;
+    assert(lab_doppler_details(29, d2, &received, &shift) == CalcOk && shift < 0);
+    assert(lab_doppler_details(0, d2, &received, &shift) == CalcSyntax);
+    puts("PASS calculator regression and 33 physics/unit checks");
 }
