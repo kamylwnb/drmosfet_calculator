@@ -45,6 +45,11 @@ static const char *const study_lab_use[][2] = {
     {"Compare areas using known heat-load rate.","Porownaj metraze dla znanego q."},
     {"Compare conduction through walls.","Porownaj straty przez sciany."},
     {"Estimate net temperature rise from heat balance.","Wzrost T z bilansu ciepla."},
+    {"Compare clock rates in inertial reference frames.","Porownaj zegary w ukladach inercjalnych."},
+    {"Compare spacecraft proper time and an inertial observer.","Porownaj czas statku i obserwatora inercjalnego."},
+    {"Recover proper time from observer time at fixed speed.","Oblicz czas wlasny z czasu obserwatora."},
+    {"Compare length along motion at relativistic speed.","Porownaj dlugosc wzdluz ruchu relatywistycznego."},
+    {"Compute kinetic energy of a moving massive body.","Oblicz energie kinetyczna ciala masywnego."},
 };
 static const char *const study_science_use[][2] = {
     {"Example nonlinear model: x^2-5x+6=0.","Model nieliniowy: x^2-5x+6=0."},

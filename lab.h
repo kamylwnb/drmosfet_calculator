@@ -4,7 +4,9 @@
 #include <stdint.h>
 #define LAB_ELECTRONICS_COUNT 28
 #define LAB_PHYSICS_END 34
-#define LAB_COUNT 45
+#define LAB_HEAT_END 45
+#define LAB_RELATIVITY_START 45
+#define LAB_COUNT 50
 #define BASE_CAP 65
 typedef struct {
     const char *title;
@@ -34,7 +36,8 @@ typedef enum {
     LabUnitWatt,
     LabUnitMilliampHour,
     LabUnitSpeed,
-    LabUnitSeconds
+    LabUnitSeconds,
+    LabUnitBeta
 } LabUnitKind;
 LabUnitKind lab_unit_kind(const char *label);
 unsigned lab_unit_count(LabUnitKind kind);

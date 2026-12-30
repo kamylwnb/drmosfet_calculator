@@ -50,6 +50,11 @@ const LabFormula lab_formulas[LAB_COUNT] = {
     {"Area heat estimate", {"Area [m2]", "Rate [W/m2]", 0}, "W", 2},
     {"Wall: U*A*dT", {"U [W/m2K]", "Area [m2]", "Rise [C]"}, "W", 3},
     {"Building: net dT", {"Net P [W]", "Cap [Wh/K]", "Time [s]"}, "Delta T [C]", 3},
+    {"Lorentz factor", {"Speed [c]",0,0}, "dimensionless", 1},
+    {"Observer time", {"Proper time [s]","Speed [c]",0}, "s", 2},
+    {"Proper time", {"Observer time [s]","Speed [c]",0}, "s", 2},
+    {"Length contraction", {"Rest length [m]","Speed [c]",0}, "m", 2},
+    {"Relativistic kinetic", {"Rest mass [kg]","Speed [c]",0}, "J", 2},
 };
 // Positive radial speed means approach; negative means recession.
 bool lab_signed_input(unsigned id, unsigned field) {
@@ -281,6 +286,24 @@ CalcStatus lab_calculate(unsigned id, const double v[3], double *result) {
         if (b <= 0) return CalcDomain;
         r = (a / b) * (c / 3600);
         break;
+    case 45: case 46: case 47: case 48: case 49: {
+        double beta=id==45?a:b;
+        if (!(beta>=0 && beta<1) || (id==49 && a<=0)) return CalcDomain;
+        // (1-beta)*(1+beta) avoids cancellation in 1-beta^2 near light speed.
+        double args[3]={(1-beta)*(1+beta),0,0};ScienceResult sr;
+        CalcStatus st=calc_science(SciSqrt,args,&sr);
+        if(st!=CalcOk || !(sr.value[0]>0)) return CalcRange;
+        double root=sr.value[0];
+        if(id==45)r=1/root;
+        else if(id==46)r=a/root;
+        else if(id==47||id==48)r=a*root;
+        else {
+            // gamma-1 = beta^2/[root*(1+root)]; accurate even at small beta.
+            double energy_per_kg=(LIGHT_SPEED*LIGHT_SPEED)*(beta*beta)/(root*(1+root));
+            r=a*energy_per_kg;
+        }
+        break;
+    }
     default:
         return CalcSyntax;
     }
@@ -430,6 +453,7 @@ static const UnitSpec unit_specs[] = {
     {{"mAh", "Ah", 0}, {1, 1000, 0}, 2},
     {{"m/s", "km/h", 0}, {1, ((double)1.0L / (double)3.6L), 0}, 2},
     {{"s", "min", "h"}, {1, 60, 3600}, 3},
+    {{"c", "m/s", "km/s"}, {1, 1, 1}, 3},
 };
 LabUnitKind lab_unit_kind(const char *label) {
     if (!label)
@@ -452,6 +476,8 @@ LabUnitKind lab_unit_kind(const char *label) {
         return LabUnitWatt;
     if (strstr(label, "[mAh]"))
         return LabUnitMilliampHour;
+    if (strstr(label, "[c]"))
+        return LabUnitBeta;
     if (strstr(label, "[m/s]"))
         return LabUnitSpeed;
     if (strstr(label, "[s]"))
@@ -459,16 +485,21 @@ LabUnitKind lab_unit_kind(const char *label) {
     return LabUnitNone;
 }
 unsigned lab_unit_count(LabUnitKind kind) {
-    return kind <= LabUnitSeconds ? unit_specs[kind].count : 1;
+    return kind <= LabUnitBeta ? unit_specs[kind].count : 1;
 }
 const char *lab_unit_name(LabUnitKind kind, unsigned index) {
-    if (kind > LabUnitSeconds || index >= unit_specs[kind].count)
+    if (kind > LabUnitBeta || index >= unit_specs[kind].count)
         return "";
     return unit_specs[kind].names[index];
 }
 double lab_unit_scale(LabUnitKind kind, unsigned index, double value) {
-    if (kind > LabUnitSeconds || index >= unit_specs[kind].count)
+    if (kind > LabUnitBeta || index >= unit_specs[kind].count)
         return value;
+    if(kind==LabUnitBeta){
+        if(index==1)return value/LIGHT_SPEED;
+        if(index==2)return value/(LIGHT_SPEED/1000);
+        return value;
+    }
     return value * unit_specs[kind].scale[index];
 }
 CalcStatus cap_decode(const char *code, double *pf) {

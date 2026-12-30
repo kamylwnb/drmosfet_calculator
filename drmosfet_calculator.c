@@ -130,7 +130,8 @@ static const char *const lab_title_pl[LAB_COUNT] = {
     "Akwarium: wzrost T", "Czajnik: czas", "Woda: moc grzania",
     "Pokoj: dT powietrza", "Pokoj: czas grzania", "Budynek: straty H",
     "Energia grzania", "Szybko: 80 W/m2", "Szacunek mocy z m2",
-    "Sciana: U*A*dT", "Budynek: dT netto"};
+    "Sciana: U*A*dT", "Budynek: dT netto",
+    "Czynnik Lorentza", "Czas obserwatora", "Czas wlasny", "Skrocenie dlugosci", "Energia kin. relat."};
 static const char *const lab_fields_pl[LAB_COUNT][3] = {
     {"Rezyst. [ohm]", "Prad [mA]", 0},
     {"Napiecie [V]", "Rezyst. [ohm]", 0},
@@ -177,6 +178,11 @@ static const char *const lab_fields_pl[LAB_COUNT][3] = {
     {"Obszar [m2]", "Wsk. [W/m2]", 0},
     {"U [W/m2K]", "Obszar [m2]", "Roznica [C]"},
     {"Moc netto [W]", "C [Wh/K]", "Czas [s]"},
+    {"Predkosc [c]",0,0},
+    {"Czas wlasny [s]","Predkosc [c]",0},
+    {"Czas obserw. [s]","Predkosc [c]",0},
+    {"Dlugosc L0 [m]","Predkosc [c]",0},
+    {"Masa [kg]","Predkosc [c]",0},
 };
 static const char *tr(Calculator *app, const char *en, const char *pl) {
     return app->polish ? pl : en;
@@ -350,6 +356,8 @@ static void right_text(Canvas *c, uint8_t x, uint8_t y, const char *s, uint8_t m
     if (clipped && max > dots_width)
         canvas_draw_str(c, x - width - dots_width, y, "...");
 }
+static bool relativity_form(const Calculator*app){return app->formula>=LAB_RELATIVITY_START&&app->formula<LAB_COUNT;}
+static bool relativity_time(const Calculator*app){return app->formula==46||app->formula==47;}
 static bool doppler_form(const Calculator *app) {
     return app->formula == 28 || app->formula == 29;
 }
@@ -739,20 +747,50 @@ static void doc_text(StudyDocument*d,const char*p){
         if(end)p=end+1;
     }
 }
+// New study notation: @ at the start of denominator requests a radical over the
+// following text with a superscript 2 at its end; @ in a numerator-only formula
+// requests a superscript 2 appended to the inline expression. Legacy notation
+// remains byte-identical on LCD. The markers never appear on screen.
+static void doc_superscript_two(Canvas*c,unsigned x,unsigned y){
+    canvas_draw_line(c,x,y,x+2,y);
+    canvas_draw_line(c,x+2,y,x+2,y+1);
+    canvas_draw_line(c,x+2,y+1,x,y+3);
+    canvas_draw_line(c,x,y+3,x+2,y+3);
+}
+static void doc_radical(Canvas*c,unsigned x,unsigned y,const char*s){
+    unsigned w=canvas_string_width(c,s);
+    canvas_draw_line(c,x,y+6,x+2,y+8);
+    canvas_draw_line(c,x+2,y+8,x+5,y+2);
+    canvas_draw_line(c,x+5,y+2,x+6+w+3,y+2);
+    canvas_draw_str(c,x+6,y+10,s);
+    doc_superscript_two(c,x+6+w,y+3);
+}
 static void doc_equation(StudyDocument*d,const StudyEquation*e){
     char left[24],eq[64];snprintf(left,sizeof left,"%s%s",e->lhs,e->lhs[0]?" = ":"");
+    if(!e->den&&e->num[0]=='@'){
+        snprintf(eq,sizeof eq,"%s%s",left,e->num+1);
+        if(doc_visible(d,d->row)){
+            Canvas*c=d->c;unsigned w=canvas_string_width(c,eq),y=doc_y(d,d->row);
+            unsigned start=w+4<=STUDY_WIDTH?(STUDY_WIDTH-w-4)/2:0;
+            if(w+4<=STUDY_WIDTH){canvas_draw_str(c,start,y+8,eq);doc_superscript_two(c,start+w,y+1);}
+            else study_bounded(c,2,y+8,eq,STUDY_WIDTH-2);
+        }
+        ++d->row;return;
+    }
     if(!e->den){
         snprintf(eq,sizeof eq,"%s%s",left,e->num);
         if(strlen(eq)<=23)doc_line(d,eq,true);
         else{doc_line(d,left,false);doc_text(d,e->num);}
         return;
     }
-    unsigned longest=strlen(e->num)>strlen(e->den)?strlen(e->num):strlen(e->den);
+    bool radical=e->den[0]=='@';const char*den=e->den+(radical?1:0);
+    unsigned den_chars=strlen(den)+(radical?3:0);
+    unsigned longest=strlen(e->num)>den_chars?strlen(e->num):den_chars;
     if(strlen(left)+longest+1>23){doc_line(d,left,false);left[0]=0;}
     unsigned first=d->row;
     if(d->c&&(doc_visible(d,first)||doc_visible(d,first+1))){
         Canvas*c=d->c;
-        unsigned nw=canvas_string_width(c,e->num),dw=canvas_string_width(c,e->den);
+        unsigned nw=canvas_string_width(c,e->num),dw=canvas_string_width(c,den)+(radical?10:0);
         unsigned frac=(nw>dw?nw:dw)+4,lw=canvas_string_width(c,left),total=lw+frac;
         if(total>STUDY_WIDTH){lw=0;total=frac;}
         unsigned start=total<=STUDY_WIDTH?(STUDY_WIDTH-total)/2:0,mid=start+lw+frac/2;
@@ -760,9 +798,9 @@ static void doc_equation(StudyDocument*d,const StudyEquation*e){
             unsigned y=doc_y(d,first);
             canvas_draw_str(c,mid-nw/2,y+8,e->num);
             if(lw)canvas_draw_str(c,start,y+(doc_visible(d,first+1)?13:8),left);
-            canvas_draw_line(c,start+lw,y+10,start+lw+frac-1,y+10);
+            canvas_draw_line(c,start+lw,y+(radical?9:10),start+lw+frac-1,y+(radical?9:10));
         }
-        if(doc_visible(d,first+1)){unsigned y=doc_y(d,first+1);canvas_draw_str(c,mid-dw/2,y+8,e->den);}
+        if(doc_visible(d,first+1)){unsigned y=doc_y(d,first+1);if(radical)doc_radical(c,mid-dw/2,y,den);else canvas_draw_str(c,mid-dw/2,y+8,den);}
     }
     d->row+=2;
 }
@@ -927,7 +965,7 @@ static void draw(Canvas *c, void *ctx) {
             : app->physics ? tr(app, "PHYSICS / WAVES", "FIZYKA I FALE")
                            : tr(app, "ELECTRONICS", "ELEKTRONIKA"));
         unsigned start = app->thermal ? LAB_PHYSICS_END : app->physics ? LAB_ELECTRONICS_COUNT : 0;
-        unsigned end = app->thermal ? LAB_COUNT : app->physics ? LAB_PHYSICS_END : LAB_ELECTRONICS_COUNT;
+        unsigned end = app->thermal ? LAB_HEAT_END : app->physics ? LAB_PHYSICS_END : LAB_ELECTRONICS_COUNT;
         char step[24];
         snprintf(step, sizeof step, "%u/%u", app->formula - start + 1, end - start);
         right_text(c, 127, 8, step, 32);
@@ -983,7 +1021,9 @@ static void draw(Canvas *c, void *ctx) {
             result_center(c, local_status(app, app->lab_result), 31);
             canvas_set_font(c, FontSecondary);
             if (!app->status) {
-                result_center(c, lab_formulas[app->formula].unit, app->thermal ? 40 : 43);
+                const char*unit=relativity_time(app)?lab_unit_name(LabUnitSeconds,app->form_units[0]):app->formula==45?tr(app,"dimensionless","bez jednostki"):lab_formulas[app->formula].unit;
+                result_center(c, unit, (app->thermal||relativity_form(app)) ? 40 : 43);
+                if(relativity_form(app))result_center(c,tr(app,"Inertial frames","Uklad inercjalny"),49);
                 if (app->formula >= 30 && app->formula <= 32)
                     right_text(c, 126, 47, tr(app, "Free space", "W prozni"), 95);
                 if (app->thermal) {
@@ -1188,12 +1228,15 @@ static void lab_next(Calculator *app) {
         app->status = "POSITIVE";
         return;
     }
+    LabUnitKind unit_kind=lab_unit_kind(lab_formulas[app->formula].inputs[app->field]);
+    double converted=lab_unit_scale(unit_kind,app->unit_choice,value);
+    if(unit_kind==LabUnitBeta&&!(converted>=0&&converted<1)){app->status="0 <= v < c";return;}
+    if(app->formula==49&&app->field==0&&!(converted>0)){app->status="POSITIVE";return;}
     strcpy(app->form_text[app->field], app->scratch[0] ? app->scratch : "0");
     app->form_units[app->field] = app->unit_choice;
     if (app->field == 0)
         app->lab_freq_unit = app->unit_choice;
-    value = lab_unit_scale(lab_unit_kind(lab_formulas[app->formula].inputs[app->field]),
-                           app->unit_choice, value);
+    value=converted;
     app->values[app->field++] = value;
     app->scratch[0] = 0;
     app->status = 0;
@@ -1219,6 +1262,7 @@ static void lab_next(Calculator *app) {
     }
     app->status = s == CalcOk ? 0 : calc_error(s);
     if (s == CalcOk) {
+        if(relativity_time(app))value/=lab_unit_scale(LabUnitSeconds,app->form_units[0],1);
         calc_format(value, app->lab_result);
         strcpy(app->ans, app->lab_result);
     } else
@@ -1628,7 +1672,7 @@ static void navigate(Calculator *app, InputKey key) {
             : app->thermal ? LAB_PHYSICS_END : app->physics ? LAB_ELECTRONICS_COUNT : 0;
         unsigned n = app->page == PageTools ? 8
                      : app->page == PageScienceMenu ? (unsigned)SciCount + 1
-                     : app->thermal ? LAB_COUNT - LAB_PHYSICS_END
+                     : app->thermal ? LAB_HEAT_END - LAB_PHYSICS_END
                      : app->physics ? LAB_PHYSICS_END - LAB_ELECTRONICS_COUNT : LAB_ELECTRONICS_COUNT;
         if (key == InputKeyUp)
             *i = start + (*i - start + n - 1) % n;

@@ -368,5 +368,17 @@ int main(void) {
     assert(lab_unit_kind("Time [s]")==LabUnitSeconds);
     assert(lab_unit_scale(LabUnitSeconds,1,1)==60);
     assert(lab_unit_scale(LabUnitSeconds,2,1)==3600);
-    puts("PASS calculator regression, physics and 21 thermal/unit checks");
+    lab(45,0.8,0,0,"1.66666667");
+    lab(46,3600,0.8,0,"6000");
+    lab(47,6000,0.8,0,"3600");
+    lab(48,10,0.8,0,"6");
+    lab(49,1,0.8,0,"5.99170119e+16");
+    lab(45,0,0,0,"1");
+    lab(49,1,0,0,"0");
+    assert(lab_unit_kind("Speed [c]")==LabUnitBeta);
+    assert(lab_unit_scale(LabUnitBeta,1,299792458)==1);
+    assert(lab_unit_scale(LabUnitBeta,2,299792.458)==1);
+    double rel[3]={1,1,0};assert(lab_calculate(45,rel,&r)==CalcDomain);assert(lab_calculate(49,rel,&r)==CalcDomain);
+    rel[0]=-0.1;assert(lab_calculate(45,rel,&r)==CalcDomain);rel[0]=0;rel[1]=0.8;assert(lab_calculate(49,rel,&r)==CalcDomain);
+    puts("PASS calculator regression, physics and 21 thermal/unit checks + relativity");
 }

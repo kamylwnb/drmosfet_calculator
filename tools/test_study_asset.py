@@ -15,4 +15,4 @@ with tempfile.TemporaryDirectory() as d:
  for b in bad:
   if b is not None:p.write_bytes(b)
   subprocess.run([exe,'0'],env=env,check=True,capture_output=True)
-print('PASS all 438 native decoder/authoring checks and 6 malformed/missing cases')
+print('PASS all 468 native decoder/authoring checks and 6 malformed/missing cases')

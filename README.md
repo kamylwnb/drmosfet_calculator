@@ -17,6 +17,7 @@ This repository contains the calculator source and build instructions. Build fro
 - Cardano (x^3 + px + q = 0), cube roots of signed numbers, and least common multiples.
 - Cardano shows Delta, A, B and the real root when Delta > 0; repeated or three real roots otherwise.
 - 28 electronics formulas: Ohm's law, power, LED resistors, dividers, RC, LC, PWM and more.
+- Special relativity: Lorentz factor, time dilation in both directions, length contraction and relativistic kinetic energy with a graphical radical, superscripts and selectable units.
 - Physics and waves: sound Doppler (moving source, stationary listener), one-way radio Doppler shift, free-space wavelength, ideal quarter-/half-wave antennas and dry-air sound speed.
 - Selectable input units; resistor and capacitor marking decoder.
 - 64-bit decimal, hexadecimal and binary conversion.
@@ -49,6 +50,14 @@ Hold OK (or Up) to open the tools menu. The radical keys enter sqrt( and cbrt( i
 ## Physics and waves
 
 In the Doppler speed field, the +/- button switches between approach and recession. The chosen direction is shown on screen. Speed starts in km/h; switch to m/s with UNIT. Radio frequency and RF wavelength forms start in MHz. The output shows both received frequency (in the input unit) and signed shift in Hz. Use positive radial velocity for approach and negative for recession. The sound Doppler result is the received frequency, for a stationary listener and subsonic moving source. Sound speed is approximated by 331.3 + 0.606*T in m/s, for dry air between -50 and 60 C. The radio result is the signed frequency shift from the one-way longitudinal relativistic Doppler formula. Antenna lengths use ideal free-space wavelength and do not account for practical tuning or end effects. UNIT switches Hz/kHz/MHz or m/s/km/h. No radio transmissions or measurements are performed.
+
+## Special relativity (Teoria wzglednosci)
+
+![Lorentz factor formula](screenshots/relativity-gamma-formula-33.png)
+
+Physics > Special relativity: enter speed as v/c (default), m/s or km/s. Calculate gamma, observer/proper time (s, min, h), contracted length (m), or relativistic kinetic energy (J). Speed must be nonnegative and strictly below c; the calculator uses the exact SI definition c = 299792458 m/s. Examples: v=0.8c gives gamma=5/3; 60 min proper time corresponds to 100 min in the observer frame; 10 m proper length contracts to 6 m. Inertial, uniform-motion model only; no acceleration or gravitational effects.
+
+See [Special relativity](docs/relativity-3.3.md).
 
 ## Heat (Cieplo)
 Hold OK, then select Heat (Cieplo). Select Aquarium/water temperature rise, kettle heating time, water heater power, room air temperature rise/time, building heat loss, energy, illustrative quick area estimate, custom area estimate, wall conduction, or net temperature change with effective thermal capacity. Time input defaults to minutes; UNIT switches seconds/minutes/hours. Values are heating-only, temperature **differences** in degrees Celsius/Kelvin. Results are ideal estimates, not thermostat settings or appliance instructions.
@@ -88,3 +97,9 @@ Exact integer regression:
 
     cc -std=c11 -I. bigint.c tests/test_bigint.c -o bigint_test
     python tools/test_bigint.py ./bigint_test
+
+
+Relativity independent high-precision reference regression:
+
+    cc -std=c11 -I. calc.c lab.c tests/test_relativity.c -lm -o relativity_test
+    python tools/test_relativity.py ./relativity_test

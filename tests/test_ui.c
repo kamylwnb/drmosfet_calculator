@@ -40,7 +40,8 @@ static const Case labcases[LAB_COUNT]={
  {3,{"418.6","6","1"},"1"},{3,{"418.6","6","1"},"1"},{3,{"6","1","1"},"418.6"},
  {3,{"1206","60","1"},"1"},{3,{"1206","60","1"},"1"},{2,{"100","20"},"2000"},
  {2,{"1000","60"},"1000"},{1,{"25"},"2000"},{2,{"25","80"},"2000"},
- {3,{"0.25","100","20"},"500"},{3,{"1000","1000","60"},"1"}
+ {3,{"0.25","100","20"},"500"},{3,{"1000","1000","60"},"1"},
+ {1,{"0.8"},"1.66666667"},{2,{"3600","0.8"},"6000"},{2,{"6000","0.8"},"3600"},{2,{"10","0.8"},"6"},{2,{"1","0.8"},"5.99170119e+16"}
 };
 static const Case scicases[SciCount]={
  {3,{"1","-5","6"},"1"},{2,{"24","-56"},"1296"},{2,{"6","8"},"24"},{1,{"5"},"120"},
@@ -79,7 +80,7 @@ static void check_document(Calculator*a,Canvas*c,bool formula){
   if(max)assert(scrollbar(c));
   for(unsigned j=0;j<c->lines;j++)if(c->ly1[j]==c->ly2[j]&&c->ly1[j]>=12&&c->ly1[j]<=52&&c->lx2[j]>c->lx1[j]+3)++bars;
   for(unsigned i=0;i<l->n&&formula;i++)if(l->eq[i].den){
-   saw_num[i]|=contains(c,l->eq[i].num);saw_den[i]|=contains(c,l->eq[i].den);
+   saw_num[i]|=contains(c,l->eq[i].num);saw_den[i]|=contains(c,l->eq[i].den[0]=='@'?l->eq[i].den+1:l->eq[i].den);
   }
   heading|=contains(c,a->polish?"LEGENDA / JEDN.":"LEGEND / UNITS");
   examples|=contains(c,a->polish?"PRZYKLAD / UWAGI":"WORKED EXAMPLE");
@@ -196,7 +197,7 @@ static void test_study_locale(bool pl) {
  handle_ok(&a,InputTypePress);handle_ok(&a,InputTypeShort);handle_ok(&a,InputTypeRelease);
  assert(a.page==PageCalc&&a.row==2&&a.col==5&&!strcmp(a.result,"3"));
  puts(pl?"PASS PL: roots and long OK":"PASS EN: roots and long OK");
- printf("PASS %s: all 69 study actions, scrolling combined formulas/legends and contextual examples, results and back-navigation, SMD/base/raw calculator\n",pl?"PL":"EN");
+ printf("PASS %s: all 74 study actions, scrolling combined formulas/legends and contextual examples, results and back-navigation, SMD/base/raw calculator\n",pl?"PL":"EN");
 }
 static void test_big_ui_edge(bool pl){Calculator a={0};Canvas c={0};a.polish=pl;a.study_kind=StudyScience;a.science_index=SciExactFactorial;
  science_begin(&a);strcpy(a.scratch,"201");science_next(&a);assert(a.field==0&&a.status);
@@ -204,10 +205,15 @@ static void test_big_ui_edge(bool pl){Calculator a={0};Canvas c={0};a.polish=pl;
  strcpy(a.scratch,"200");science_next(&a);assert(a.page==PageBigResult&&!a.status&&strlen(a.big_text)==375);unsigned max=big_scroll_max(&a);assert(max==21);
  for(unsigned i=0;i<=max;i++){assert(a.big_scroll==i);check_screen(&a,&c);assert(scrollbar(&c));navigate(&a,InputKeyDown);}navigate(&a,InputKeyLeft);assert(a.big_scroll==max-4);navigate(&a,InputKeyRight);assert(a.big_scroll==max);navigate(&a,InputKeyUp);assert(a.big_scroll==max-1);back(&a);assert(a.page==PageStudyAction);
  a.science_index=SciCombinations;science_begin(&a);strcpy(a.scratch,"52");science_next(&a);strcpy(a.scratch,"53");science_next(&a);assert(a.field==1&&a.status);strcpy(a.scratch,"5");science_next(&a);assert(a.page==PageBigResult&&!a.status&&!strcmp(a.big_text,"2598960"));puts(pl?"PASS PL exact bigint limits and scrolling":"PASS EN exact bigint limits and scrolling");}
+static void test_relativity_ui(bool pl){Calculator a={0};Canvas c={0};a.polish=pl;a.study_kind=StudyLab;a.study_category=CatPhysics;a.physics=true;a.formula=46;
+ lab_begin(&a);a.unit_choice=1;strcpy(a.scratch,"60");lab_next(&a);assert(a.field==1);strcpy(a.scratch,"0.8");lab_next(&a);assert(a.page==PageLabResult&&!a.status&&!strcmp(a.lab_result,"100"));check_screen(&a,&c);assert(contains(&c,"min"));
+ a.formula=45;lab_begin(&a);a.unit_choice=1;strcpy(a.scratch,"299792458");lab_next(&a);assert(a.field==0&&a.status);check_screen(&a,&c);strcpy(a.scratch,"239833966.4");lab_next(&a);assert(a.page==PageLabResult&&!a.status&&!strcmp(a.lab_result,"1.66666667"));check_screen(&a,&c);
+ a.formula=45;study_page_start(&a,PageStudyFormula);bool radical=false;for(unsigned i=0;i<=study_scroll_max(&a);i++){a.study_page=i;check_screen(&a,&c);for(unsigned j=0;j<c.lines;j++)if(c.lx2[j]==c.lx1[j]+3&&c.ly2[j]==c.ly1[j]-6)radical=true;}assert(radical);puts(pl?"PASS PL relativity units, speed limit, graphic radical":"PASS EN relativity units, speed limit, graphic radical");}
 int main(void){
+ test_relativity_ui(false);test_relativity_ui(true);
  test_big_ui_edge(false);test_big_ui_edge(true);
  test_study_locale(false);test_study_locale(true);
  printf("PASS %u calculations, %u rendered study screens, %u horizontal fraction bars\n",checked_forms,checked_screens,checked_fractions);
- assert(checked_forms==138&&checked_fractions>50);
+ assert(checked_forms==148&&checked_fractions>50);
  return 0;
 }
