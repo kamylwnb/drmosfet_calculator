@@ -68,6 +68,9 @@ static const char *const study_science_use[][2] = {
     {"Find the extreme of a quadratic model.","Znajdz ekstremum modelu kwadratowego."},
     {"Find the symmetry line of a parabola.","Znajdz os symetrii paraboli."},
     {"Evaluate a quadratic calibration model at x.","Oblicz model kalibracji kwadratowej dla x."},
+    {"Count all possible shuffles of a 52-card deck.","Policz wszystkie kolejnosci 52 kart."},
+    {"Count ordered draws of five distinct cards.","Policz losowania 5 roznych kart z kolejnoscia."},
+    {"Count unordered five-card hands.","Policz rozne uklady 5 kart bez kolejnosci."},
 };
 static const char *const study_generic_use[][2] = {
     {"Byte: 255 = FF = 11111111.","Bajt: 255 = FF = 11111111."},

@@ -202,7 +202,7 @@ int main(void) {
     double qargs[4] = {1,-4,3,2}; ScienceResult qr;
     assert(calc_science(SciQuadraticValue,qargs,&qr)==CalcOk && qr.count==1 && qr.value[0]==-1);
     qargs[3]=-2; assert(calc_science(SciQuadraticValue,qargs,&qr)==CalcOk && qr.value[0]==15);
-    qargs[0]=0; for(ScienceKind k=SciQuadraticDelta;k<SciCount;k++) assert(calc_science(k,qargs,&qr)==CalcDomain);
+    qargs[0]=0; for(ScienceKind k=SciQuadraticDelta;k<=SciQuadraticValue;k++) assert(calc_science(k,qargs,&qr)==CalcDomain);
     sci(SciQuadratic, 1, 0, 1, 1, "-4", 0, 0);
     sci(SciQuadratic, 1, 2, 1, 3, "0", "-1", "-1");
     sci(SciQuadratic, 1, 100000000, 1, 3, "1e+16", "-1e-8", "-100000000");

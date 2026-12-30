@@ -1,4 +1,4 @@
-"""Deterministic asset generator: 70 lessons * 2 locales * 3 text records.
+"""Deterministic asset generator: 73 lessons * 2 locales * 3 text records.
 Authoring text is maintained in study.h and study_uses.h, not duplicated in RAM.
 Use --check in CI to reject stale packaged assets.
 """
@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent
 Q=r'"(?:[^"\\]|\\.)*"'
 PAIR=r'\s*,\s*'
-RECORDS=420
+RECORDS=438
 MAX_RECORD=256
 
 def fnv(data):
@@ -18,7 +18,7 @@ def fnv(data):
 def strings():
  lessons=re.findall(r'STUDY_TEXT\(('+Q+')'+PAIR+'('+Q+')'+PAIR+'('+Q+')'+PAIR+'('+Q+')'+r'\)',(ROOT/'study.h').read_text())
  uses=re.findall(r'^\s*\{('+Q+')'+PAIR+'('+Q+r')\},$',(ROOT/'study_uses.h').read_text(),re.M)
- assert len(lessons)==len(uses)==70,(len(lessons),len(uses))
+ assert len(lessons)==len(uses)==73,(len(lessons),len(uses))
  result=[]
  for l,u in zip(lessons,uses):
   for loc in range(2):

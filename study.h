@@ -77,6 +77,9 @@ static const StudyLesson study_science[SciCount] = {
     {{{"p","-b","2*a"},{"q","-D","4*a"},{"D","b^2-4*a*c",0}},3 STUDY_TEXT("a,b,c: coefficients\np: vertex x\nq: vertex y\nD: discriminant\na != 0","a,b,c: wspolczynniki\np: x wierzcholka\nq: y wierzcholka\nD: delta\na != 0","a>0: minimum.\na<0: maximum.\n1,-4,3: D=4;\np=2, q=-1.","a>0: minimum.\na<0: maksimum.\n1,-4,3: D=4;\np=2, q=-1.")},
     {{{"x","-b","2*a"}},1 STUDY_TEXT("a,b: coefficients\nx: symmetry line\na != 0","a,b: wspolczynniki\nx: os symetrii\na != 0","Vertical line through\nvertex x.\n1,-4: x=2.","Pionowa prosta przez\nwierzcholek.\n1,-4: x=2.")},
     {{{"f(x)","a*x^2+b*x+c",0}},1 STUDY_TEXT("a,b,c: coefficients\nx: chosen argument\nf(x): function value\na != 0","a,b,c: wspolczynniki\nx: argument\nf(x): wartosc funkcji\na != 0","Choose any real x.\n1,-4,3; x=2.\nf(2)=4-8+3=-1.","Wybierz rzeczywiste x.\n1,-4,3; x=2.\nf(2)=4-8+3=-1.")},
+    {{{"n!","1*2*...*n",0}},1 STUDY_TEXT("n: integer, 0..200\n!: factorial\nExact integer result.\n0!=1.","n: calkowita 0..200\n!: silnia\nWynik dokladny.\n0!=1.","52 cards, all orders.\n52! has 68 digits.\n20!=2432902008176640000.\nScroll exact digits.","52 karty, kolejnosci.\n52! ma 68 cyfr.\n20!=2432902008176640000.\nPrzewijaj cyfry.")},
+    {{{"P(n,k)","n!","(n-k)!"}},1 STUDY_TEXT("n: total, 0..200\nk: chosen, 0<=k<=n\nOrder matters.\nNo repetitions.","n: calosc, 0..200\nk: wybrane, 0<=k<=n\nKolejnosc istotna.\nBez powtorzen.","5 ordered cards from 52.\nP(52,5)=311875200.\nP(n,0)=1.","5 kart z 52 po kolei.\nP(52,5)=311875200.\nP(n,0)=1.")},
+    {{{"C(n,k)","n!","k!*(n-k)!"}},1 STUDY_TEXT("n: total, 0..200\nk: chosen, 0<=k<=n\nOrder does not matter.\nNo repetitions.","n: calosc, 0..200\nk: wybrane, 0<=k<=n\nKolejnosc niewazna.\nBez powtorzen.","5-card hands from 52.\nC(52,5)=2598960.\nC(n,0)=1.","5 kart z talii 52.\nC(52,5)=2598960.\nC(n,0)=1.")},
 };
 static const StudyLesson study_generic[4] = {
     {{{"N","sum(digit*base^pos)",0}}, 1 STUDY_TEXT("N: number, unsigned\n64-bit\nbase: 2,10,16\n\npos: position from\nright\nDEC: digits 0..9\nBIN: digits 0..1\nHEX: digits 0..9,A..F","N: liczba bez znaku\n64-bit\nbase: podstawa 2,10,16\npos: pozycja od prawej\nDEC: 0..9\nBIN: 0..1\nHEX: 0..9,A..F","Convert numbers\nbetween bases. 255 DEC\n= FF HEX = 11111111\nBIN.","Konwertuj miedzy\npodstawami. 255 DEC =\nFF HEX = 11111111 BIN.")},
@@ -87,6 +90,7 @@ static const StudyLesson study_generic[4] = {
 static const StudyGroup groups_science[] = {
     {{"Quadratic function","Funkcja kwadratowa"}, 5, {SciQuadraticDelta,SciQuadratic,SciQuadraticVertex,SciQuadraticAxis,SciQuadraticValue}},
     {{"Cubic equation","Rownanie szescienne"}, 1, {SciCardano}},
+    {{"Huge numbers","Ogromne liczby"}, 3, {SciExactFactorial,SciPermutations,SciCombinations}},
     {{"Fractions & factorial","Ulamki, silnia"}, 2, {2,3}},
     {{"Powers & roots","Potegi, pierwiastki"}, 6, {4,5,6,12,13,14}},
     {{"Trigonometry","Trygonometria"}, 3, {7,8,9}},

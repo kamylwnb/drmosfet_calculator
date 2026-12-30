@@ -47,7 +47,8 @@ static const Case scicases[SciCount]={
  {2,{"2","8"},"256"},{1,{"144"},"12"},{1,{"-8"},"-2"},{1,{"30"},"0.5"},
  {1,{"60"},"0.5"},{1,{"45"},"1"},{1,{"1"},"0"},{1,{"1000"},"3"},
  {1,{"-5"},"5"},{1,{"25"},"0.25"},{1,{"4"},"0.25"},{0,{0},"3.14159265"},{0,{0},"2.71828183"},
- {3,{"1","-5","6"},"1"},{3,{"1","-4","3"},"2"},{2,{"1","-4"},"2"},{4,{"1","-4","3","2"},"-1"}
+ {3,{"1","-5","6"},"1"},{3,{"1","-4","3"},"2"},{2,{"1","-4"},"2"},{4,{"1","-4","3","2"},"-1"},
+ {1,{"52"},"80658175170943878571660636856403766975289505440883277824000000000000"},{2,{"52","5"},"311875200"},{2,{"52","5"},"2598960"}
 };
 
 static unsigned checked_forms, checked_screens, checked_fractions;
@@ -128,10 +129,13 @@ static void test_family(Calculator*a,Canvas*c,unsigned category,unsigned enum_ca
    check_lesson_pages(a,c,true);
    const Case*t=sci?&scicases[id]:&labcases[id];
    if(t->n){assert(a->page==(sci?PageScienceInput:PageLabInput));form_enter(a,c,t->v,t->n,sci);}
-   assert(a->page==(sci?PageScienceResult:PageLabResult));
-   if(strcmp(sci?a->science_text[0]:a->lab_result,t->w)){
-     fprintf(stderr,"id %u got %s expected %s\n",id,sci?a->science_text[0]:a->lab_result,t->w);assert(0);
+   bool big=sci&&science_big(id);
+   assert(a->page==(big?PageBigResult:sci?PageScienceResult:PageLabResult));
+   const char* actual=big?a->big_text:sci?a->science_text[0]:a->lab_result;
+   if(strcmp(actual,t->w)){
+     fprintf(stderr,"id %u got %s expected %s\n",id,actual,t->w);assert(0);
    }
+   if(big){unsigned max=big_scroll_max(a);for(unsigned row=0;row<=max;row++){assert(a->big_scroll==row);check_screen(a,c);if(max)assert(scrollbar(c));navigate(a,InputKeyDown);}assert(a->big_scroll==max);}
    check_screen(a,c);++checked_forms;
    back(a);assert(a->page==PageStudyAction&&a->action_index==2);
    back(a);assert(a->page==PageStudyOps&&a->op_index==j);
@@ -192,11 +196,18 @@ static void test_study_locale(bool pl) {
  handle_ok(&a,InputTypePress);handle_ok(&a,InputTypeShort);handle_ok(&a,InputTypeRelease);
  assert(a.page==PageCalc&&a.row==2&&a.col==5&&!strcmp(a.result,"3"));
  puts(pl?"PASS PL: roots and long OK":"PASS EN: roots and long OK");
- printf("PASS %s: all 66 study actions, scrolling combined formulas/legends and contextual examples, results and back-navigation, SMD/base/raw calculator\n",pl?"PL":"EN");
+ printf("PASS %s: all 69 study actions, scrolling combined formulas/legends and contextual examples, results and back-navigation, SMD/base/raw calculator\n",pl?"PL":"EN");
 }
+static void test_big_ui_edge(bool pl){Calculator a={0};Canvas c={0};a.polish=pl;a.study_kind=StudyScience;a.science_index=SciExactFactorial;
+ science_begin(&a);strcpy(a.scratch,"201");science_next(&a);assert(a.field==0&&a.status);
+ strcpy(a.scratch,"2.5");science_next(&a);assert(a.field==0&&a.status);
+ strcpy(a.scratch,"200");science_next(&a);assert(a.page==PageBigResult&&!a.status&&strlen(a.big_text)==375);unsigned max=big_scroll_max(&a);assert(max==21);
+ for(unsigned i=0;i<=max;i++){assert(a.big_scroll==i);check_screen(&a,&c);assert(scrollbar(&c));navigate(&a,InputKeyDown);}navigate(&a,InputKeyLeft);assert(a.big_scroll==max-4);navigate(&a,InputKeyRight);assert(a.big_scroll==max);navigate(&a,InputKeyUp);assert(a.big_scroll==max-1);back(&a);assert(a.page==PageStudyAction);
+ a.science_index=SciCombinations;science_begin(&a);strcpy(a.scratch,"52");science_next(&a);strcpy(a.scratch,"53");science_next(&a);assert(a.field==1&&a.status);strcpy(a.scratch,"5");science_next(&a);assert(a.page==PageBigResult&&!a.status&&!strcmp(a.big_text,"2598960"));puts(pl?"PASS PL exact bigint limits and scrolling":"PASS EN exact bigint limits and scrolling");}
 int main(void){
+ test_big_ui_edge(false);test_big_ui_edge(true);
  test_study_locale(false);test_study_locale(true);
  printf("PASS %u calculations, %u rendered study screens, %u horizontal fraction bars\n",checked_forms,checked_screens,checked_fractions);
- assert(checked_forms==132&&checked_fractions>50);
+ assert(checked_forms==138&&checked_fractions>50);
  return 0;
 }

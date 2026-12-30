@@ -2,6 +2,7 @@
 #include "lab.h"
 #include "study.h"
 #include "study_asset.h"
+#include "bigint.h"
 #include <furi.h>
 #include <gui/gui.h>
 #include <input/input.h>
@@ -27,7 +28,8 @@ typedef enum {
     PageStudyAction,
     PageStudyFormula,
     PageStudyLegend,
-    PageStudyDescription
+    PageStudyDescription,
+    PageBigResult
 } Page;
 typedef struct {
     FuriMutex *lock;
@@ -57,6 +59,8 @@ typedef struct {
     unsigned science_index;
     ScienceResult science_result;
     char science_text[4][CALC_OUT_CAP];
+    char big_text[BIG_DEC_CAP];
+    unsigned big_scroll;
     char ans[CALC_OUT_CAP];
     bool evaluated;
     bool error;
@@ -198,6 +202,8 @@ static const char *local_status(Calculator *app, const char *s) {
         return "Wpisz kod";
     if (!strcmp(s, "POSITIVE"))
         return "DODATNIE";
+    if (!strcmp(s, "Integer 0..200")) return "Calkowita 0..200";
+    if (!strcmp(s, "k must be <= n")) return "k musi byc <= n";
     if (!strcmp(s, "a must not be 0"))
         return "a nie moze byc 0";
     return s;
@@ -257,6 +263,9 @@ static const ScienceForm science_forms[SciCount] = {
     {"Vertex (p,q)", {"a (x^2)", "b (x)", "c (constant)"}, 3},
     {"Axis of symmetry", {"a (x^2)", "b (x)"}, 2},
     {"Function value f(x)", {"a (x^2)", "b (x)", "c (constant)", "x (argument)"}, 4},
+    {"Exact factorial n!", {"n (0..200)"}, 1},
+    {"Permutations P(n,k)", {"n (0..200)", "k (0..n)"}, 2},
+    {"Combinations C(n,k)", {"n (0..200)", "k (0..n)"}, 2},
 };
 static const char *const science_title_pl[SciCount] = {"Miejsca zerowe",
                                                        "Cardano: x^3+px+q",
@@ -278,7 +287,10 @@ static const char *const science_title_pl[SciCount] = {"Miejsca zerowe",
                                                        "Delta (wyroznik)",
                                                        "Wierzcholek (p,q)",
                                                        "Os symetrii",
-                                                       "Wartosc f(x)"};
+                                                       "Wartosc f(x)",
+                                                       "Silnia dokladna n!",
+                                                       "Permutacje P(n,k)",
+                                                       "Kombinacje C(n,k)"};
 static const char *const science_fields_pl[SciCount][4] = {
     {"a (x^2)", "b (x)", "c (stala)"},
     {"p (x)", "q (stala)", 0},
@@ -301,6 +313,9 @@ static const char *const science_fields_pl[SciCount][4] = {
     {"a (x^2)", "b (x)", "c (stala)"},
     {"a (x^2)", "b (x)"},
     {"a (x^2)", "b (x)", "c (stala)", "x (argument)"},
+    {"n (0..200)"},
+    {"n (0..200)", "k (0..n)"},
+    {"n (0..200)", "k (0..n)"},
 };
 static const char *local_key(Calculator *app, const char *key) {
     if (!app->polish)
@@ -775,6 +790,21 @@ static void draw_study_document(Canvas*c,Calculator*a){
     study_document(c,a);study_scrollbar(c,a->study_page,rows);
     study_footer(c,a->page==PageStudyDescription?tr(a,"Up/Down | OK: calc","Gora/dol | OK: licz"):tr(a,"Up/Down | OK: ex.","Gora/dol | OK: opis"));
 }
+static unsigned big_scroll_max(const Calculator*a){unsigned lines=big_lines(a->big_text);return lines>STUDY_VISIBLE?lines-STUDY_VISIBLE:0;}
+static void draw_big_result(Canvas*c,Calculator*a){
+    if(a->status){
+        study_header(c,tr(a,"EXACT RESULT","DOKLADNY WYNIK"),0,1);
+        result_center(c,local_status(a,a->status),32);
+        study_footer(c,tr(a,"OK again | Back","OK ponow | Wroc"));return;
+    }
+    char title[24],line[20];unsigned lines=big_lines(a->big_text),max=big_scroll_max(a);
+    snprintf(title,sizeof title,tr(a,"%u DIGITS","%u CYFR"),(unsigned)strlen(a->big_text));
+    study_header(c,title,a->big_scroll,max+1);
+    for(unsigned i=0;i<STUDY_VISIBLE&&a->big_scroll+i<lines;i++)
+        if(big_line(a->big_text,a->big_scroll+i,line))study_bounded(c,3,20+i*10,line,118);
+    study_scrollbar(c,a->big_scroll,lines);
+    study_footer(c,tr(a,"Up/Down | OK new","Gora/dol | OK nowy"));
+}
 static void draw(Canvas *c, void *ctx) {
     Calculator *app = ctx;
     furi_mutex_acquire(app->lock, FuriWaitForever);
@@ -816,6 +846,9 @@ static void draw(Canvas *c, void *ctx) {
         science_grid(c, app);
         break;
     }
+    case PageBigResult:
+        draw_big_result(c,app);
+        break;
     case PageScienceResult:
         canvas_draw_str(c, 2, 8,
                         app->polish ? science_title_pl[app->science_index]
@@ -1066,7 +1099,14 @@ static void open_tools(Calculator *app) {
     app->menu = 0;
     app->status = 0;
 }
+static bool science_big(unsigned index){return index>=SciExactFactorial&&index<=SciCombinations;}
 static void science_finish(Calculator *app) {
+    if(science_big(app->science_index)){
+        BigKind kind=(BigKind)(app->science_index-SciExactFactorial);
+        BigStatus bs=big_calculate(kind,(unsigned)app->values[0],(unsigned)app->values[1],app->big_text);
+        app->status=bs==BigOk?NULL:bs==BigOrder?"k must be <= n":bs==BigInput?"Integer 0..200":"RANGE";
+        app->big_scroll=0;app->page=PageBigResult;return;
+    }
     CalcStatus s = calc_science((ScienceKind)app->science_index, app->values, &app->science_result);
     app->status = s == CalcOk ? 0 : calc_error(s);
     if (s == CalcDomain && (app->science_index == SciQuadratic || app->science_index >= SciQuadraticDelta) && app->values[0] == 0)
@@ -1107,7 +1147,13 @@ static void science_begin(Calculator *app) {
 }
 static void science_next(Calculator *app) {
     double value = 0;
-    CalcStatus s = calc_eval(app->scratch[0] ? app->scratch : "0", &value);
+    CalcStatus s=CalcOk;
+    if(science_big(app->science_index)){
+        unsigned n;
+        if(!big_parse_n(app->scratch,&n)){app->status="Integer 0..200";return;}
+        if(app->field==1&&n>(unsigned)app->values[0]){app->status="k must be <= n";return;}
+        value=n;
+    }else s = calc_eval(app->scratch[0] ? app->scratch : "0", &value);
     if (s != CalcOk) {
         app->status = calc_error(s);
         return;
@@ -1400,6 +1446,7 @@ static void select_key(Calculator *app) {
                 app->status = "FULL";
         }
         break;
+    case PageBigResult:
     case PageScienceResult:
         science_begin(app);
         break;
@@ -1499,6 +1546,7 @@ static bool back(Calculator *app) {
         } else
             app->page = PageStudyAction;
         break;
+    case PageBigResult:
     case PageScienceResult:
         app->page = PageStudyAction;
         break;
@@ -1546,6 +1594,14 @@ static bool back(Calculator *app) {
     return true;
 }
 static void navigate(Calculator *app, InputKey key) {
+    if(app->page==PageBigResult){
+        unsigned max=big_scroll_max(app);
+        if(key==InputKeyUp&&app->big_scroll>0)--app->big_scroll;
+        if(key==InputKeyDown&&app->big_scroll<max)++app->big_scroll;
+        if(key==InputKeyLeft)app->big_scroll=app->big_scroll>4?app->big_scroll-4:0;
+        if(key==InputKeyRight)app->big_scroll=app->big_scroll+4<max?app->big_scroll+4:max;
+        return;
+    }
     if(app->page==PageStudyGroups||app->page==PageStudyOps||app->page==PageStudyAction){
         unsigned n;const StudyGroup *g=study_groups(app->study_category,&n);
         unsigned *index=app->page==PageStudyGroups?&app->group_index:
@@ -1671,7 +1727,7 @@ int32_t drmosfet_calculator_app(void *context) {
             prog_change_base(&app, event.key == InputKeyRight ? next_base(app.base)
                                                               : previous_base(app.base));
         } else if (event.type == InputTypeLong && event.key == InputKeyUp) {
-            if (app.page==PageStudyFormula || app.page==PageStudyLegend || app.page==PageStudyDescription)
+            if (app.page==PageStudyFormula || app.page==PageStudyLegend || app.page==PageStudyDescription || app.page==PageBigResult)
                 navigate(&app,InputKeyUp);
             else if (app.page == PageTools)
                 home(&app);

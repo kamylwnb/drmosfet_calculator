@@ -12,6 +12,7 @@ This repository contains the calculator source and build instructions. Build fro
 ## Features
 
 - Scientific expressions with parentheses, powers, roots, trigonometry and factorials.
+- Huge numbers: exact factorial, permutations and combinations for n up to 200, grouped scrollable decimal digits with no floating-point rounding.
 - Mathematics > Quadratic function: discriminant, real zeros, vertex, symmetry axis and value f(x), each with formula, legend and worked example.
 - Cardano (x^3 + px + q = 0), cube roots of signed numbers, and least common multiples.
 - Cardano shows Delta, A, B and the real root when Delta > 0; repeated or three real roots otherwise.
@@ -35,6 +36,10 @@ Hold OK > Mathematics (Matematyka) > Quadratic function (Funkcja kwadratowa). Ch
 
 See [Mathematics roadmap](docs/math-roadmap.md) for future topics and measured RAM targets.
 
+## Huge numbers
+
+Mathematics > Huge numbers (Ogromne liczby). Exact factorial, ordered permutations and unordered combinations; n and k are whole literal decimal inputs 0..200 and k<=n. Exact result page shows digit count and grouped digits; Up/Down scroll a line, Left/Right a page. See [Huge numbers](docs/bigint-3.2.md).
+
 ## Controls
 
 Use the directional pad to select keys and OK to enter a digit or operation.
@@ -53,7 +58,7 @@ Hold OK, then select Heat (Cieplo). Select Aquarium/water temperature rise, kett
 - Quick 80 W/m2 is an **illustrative arithmetic assumption**, not a universal design value. Custom area form allows a known specific heat-load rate W/m2. Accurate heater sizing needs fabric and ventilation losses, design weather and local standards.
 - Energy E=P*t/3600 Wh. Example: 1.5 kW for 10 minutes = 250 Wh.
 
-## SD study assets (3.1)
+## SD study assets (3.1+)
 
 Full PL/EN study text is bundled in a single FAP asset extracted by the firmware at launch. Only the selected document's text is cached (two fixed 256-byte buffers), while formulas and calculations remain available even if the asset is missing or damaged. To update the study text, edit `study.h`/`study_uses.h` and run `python tools/generate_study_asset.py`. The `--check` option verifies that the committed `assets/study.bin` matches authoring text. The indexed little-endian format has bounds checks and a per-record checksum. See [asset format and tests](docs/study-assets-3.1.md).
 
@@ -67,7 +72,7 @@ For the portable calculation tests:
 
 Host-side UI navigation test (mock canvas, both languages):
 
-    cc -std=c11 -I. -Itests/ui_stubs calc.c lab.c study_asset.c tests/test_ui.c -o ui_test
+    cc -std=c11 -I. -Itests/ui_stubs calc.c lab.c study_asset.c bigint.c tests/test_ui.c -o ui_test
     ./ui_test
 
 This test drives the application navigation and keypad handlers and checks text placement using approximate font metrics. It is not a hardware display test.
@@ -78,3 +83,8 @@ The calculator uses ideal circuit models and is not a substitute for measurement
 
 MIT. See [LICENSE](LICENSE).
 
+
+Exact integer regression:
+
+    cc -std=c11 -I. bigint.c tests/test_bigint.c -o bigint_test
+    python tools/test_bigint.py ./bigint_test

@@ -29,6 +29,9 @@ typedef enum {
     SciQuadraticVertex,
     SciQuadraticAxis,
     SciQuadraticValue,
+    SciExactFactorial,
+    SciPermutations,
+    SciCombinations,
     SciCount
 } ScienceKind;
 typedef struct {
