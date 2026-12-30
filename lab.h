@@ -3,7 +3,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 #define LAB_ELECTRONICS_COUNT 28
-#define LAB_COUNT 34
+#define LAB_PHYSICS_END 34
+#define LAB_COUNT 45
 #define BASE_CAP 65
 typedef struct {
     const char *title;
@@ -32,7 +33,8 @@ typedef enum {
     LabUnitMillis,
     LabUnitWatt,
     LabUnitMilliampHour,
-    LabUnitSpeed
+    LabUnitSpeed,
+    LabUnitSeconds
 } LabUnitKind;
 LabUnitKind lab_unit_kind(const char *label);
 unsigned lab_unit_count(LabUnitKind kind);

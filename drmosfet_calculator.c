@@ -1,5 +1,6 @@
 #include "calc.h"
 #include "lab.h"
+#include "study.h"
 #include <furi.h>
 #include <gui/gui.h>
 #include <input/input.h>
@@ -19,7 +20,13 @@ typedef enum {
     PageLabResult,
     PageProg,
     PageProgResult,
-    PageSmd
+    PageSmd,
+    PageStudyGroups,
+    PageStudyOps,
+    PageStudyAction,
+    PageStudyFormula,
+    PageStudyLegend,
+    PageStudyDescription
 } Page;
 typedef struct {
     FuriMutex *lock;
@@ -28,9 +35,12 @@ typedef struct {
     char result[CALC_OUT_CAP];
     unsigned row, col, saved_row, saved_col;
     Page page;
+    StudyKind study_kind;
+    StudyCategory study_category;
+    unsigned group_index, op_index, action_index, study_page;
     unsigned menu, formula, field, base, result_base, unit_choice;
     bool smd_cap;
-    bool physics;
+    bool physics, thermal;
     unsigned form_units[3], lab_freq_unit;
     char form_text[3][CALC_EXPR_CAP];
     char lab_received[CALC_OUT_CAP], lab_shift[CALC_OUT_CAP];
@@ -46,13 +56,14 @@ typedef struct {
     char ans[CALC_OUT_CAP];
     bool evaluated;
     bool error;
+    bool ok_held;
 } Calculator;
 
 static const char *const labels[4][6] = {
     {"7", "8", "9", "/", "^", "C"},
     {"4", "5", "6", "*", "(", ")"},
-    {"1", "2", "3", "-", "x^2", "F"},
-    {"0", ".", "=", "+", "sqrt", "Ans"},
+    {"1", "2", "3", "-", "x^2", "sqrt"},
+    {"0", ".", "=", "+", "cbrt", "Ans"},
 };
 static const char *const fn_labels[4][5] = {
     {"!", "^", "sqrt", "cbrt", "%"},
@@ -94,10 +105,10 @@ static const char *const lab_labels[4][5] = {
     {"1", "2", "3", "-", "("},
     {"0", ".", "=", "+", ")"},
 };
-static const char *const tools_labels[7] = {"Scientific", "Electronics", "Physics & waves",
-    "HEX/BIN/DEC", "SMD R/C code", "Language: EN", "Back"};
-static const char *const tools_pl[7] = {"Naukowy", "Elektronika", "Fizyka i fale",
-    "Programista", "Kody R/C SMD", "Jezyk: PL", "Wroc"};
+static const char *const tools_labels[8] = {"Calculator", "Scientific", "Electronics",
+    "Physics & waves", "Heat", "Programmer", "SMD R/C", "Language: EN"};
+static const char *const tools_pl[8] = {"Kalkulator", "Naukowy", "Elektronika",
+    "Fizyka i fale", "Cieplo", "Programista", "Kody SMD R/C", "Jezyk: PL"};
 static const char *const lab_title_pl[LAB_COUNT] = {
     "Ohm: U = R*I",       "Ohm: I = U/R",        "Ohm: R = U/I",        "Moc P = U*I",
     "Dzielnik napiecia",  "Rezystor LED",        "Moc rezystora LED",   "Stala czasowa RC",
@@ -107,7 +118,11 @@ static const char *const lab_title_pl[LAB_COUNT] = {
     "Wypelnienie PWM",    "Srednia PWM",         "Czestotliwosc 1/T",   "Energia C",
     "Czas pracy baterii", "Wzmocn. U (dB)",      "Wzmocn. P (dB)",      "RLC R krytyczne",
     "Doppler dzwiek", "Doppler radio", "Dlugosc fali EM",
-    "Antena lambda/4", "Antena lambda/2", "Predkosc dzwieku"};
+    "Antena lambda/4", "Antena lambda/2", "Predkosc dzwieku",
+    "Akwarium: wzrost T", "Czajnik: czas", "Woda: moc grzania",
+    "Pokoj: dT powietrza", "Pokoj: czas grzania", "Budynek: straty H",
+    "Energia grzania", "Szybko: 80 W/m2", "Szacunek mocy z m2",
+    "Sciana: U*A*dT", "Budynek: dT netto"};
 static const char *const lab_fields_pl[LAB_COUNT][3] = {
     {"Rezyst. [ohm]", "Prad [mA]", 0},
     {"Napiecie [V]", "Rezyst. [ohm]", 0},
@@ -143,6 +158,17 @@ static const char *const lab_fields_pl[LAB_COUNT][3] = {
     {"Czest. [Hz]", 0, 0},
     {"Czest. [Hz]", 0, 0},
     {"Temp [C]", 0, 0},
+    {"Moc [W]", "Woda [L]", "Czas [s]"},
+    {"Moc [W]", "Woda [L]", "Wzrost [C]"},
+    {"Woda [L]", "Wzrost [C]", "Czas [s]"},
+    {"Moc [W]", "Powietrze [m3]", "Czas [s]"},
+    {"Moc [W]", "Powietrze [m3]", "Wzrost [C]"},
+    {"Straty H [W/K]", "Roznica [C]", 0},
+    {"Moc [W]", "Czas [s]", 0},
+    {"Obszar [m2]", 0, 0},
+    {"Obszar [m2]", "Wsk. [W/m2]", 0},
+    {"U [W/m2K]", "Obszar [m2]", "Roznica [C]"},
+    {"Moc netto [W]", "C [Wh/K]", "Czas [s]"},
 };
 static const char *tr(Calculator *app, const char *en, const char *pl) {
     return app->polish ? pl : en;
@@ -300,6 +326,9 @@ static bool doppler_speed(const Calculator *app) {
     return app->page == PageLabInput && doppler_form(app) && app->field == 1;
 }
 static unsigned default_unit(const Calculator *app) {
+    if (app->thermal &&
+        lab_unit_kind(lab_formulas[app->formula].inputs[app->field]) == LabUnitSeconds)
+        return 1; // minutes
     if (!app->physics)
         return 0;
     if (doppler_speed(app))
@@ -341,9 +370,21 @@ static void grid(Canvas *c, Calculator *app, bool functions) {
             else
                 canvas_draw_rframe(c, x, y, w - 1, 11, 2);
             canvas_set_color(c, selected ? ColorWhite : ColorBlack);
-            canvas_draw_str_aligned(c, x + (w - 1) / 2, y + 6, AlignCenter, AlignCenter,
-                                    !functions && r == 2 && k == 5 ? "MNU" :
-                                    local_key(app, functions ? fn_labels[r][k] : labels[r][k]));
+            const char *label = functions ? fn_labels[r][k] : labels[r][k];
+            if (!functions && (!strcmp(label, "sqrt") || !strcmp(label, "cbrt"))) {
+                // Draw the radical ourselves: the LCD font has no reliable Unicode radical.
+                unsigned cx = x + (w - 1) / 2;
+                bool cube = !strcmp(label, "cbrt");
+                unsigned left = cx - (cube ? 1 : 5);
+                canvas_draw_line(c, left, y + 5, left + 2, y + 8);
+                canvas_draw_line(c, left + 2, y + 8, left + 5, y + 2);
+                canvas_draw_line(c, left + 5, y + 2, left + 10, y + 2);
+                if (cube)
+                    canvas_draw_str_aligned(c, cx - 5, y + 5, AlignCenter, AlignCenter, "3");
+            } else {
+                canvas_draw_str_aligned(c, x + (w - 1) / 2, y + 6, AlignCenter, AlignCenter,
+                                        local_key(app, label));
+            }
         }
     canvas_set_color(c, ColorBlack);
 }
@@ -479,6 +520,205 @@ static void prog_result(Canvas *c, Calculator *app) {
     canvas_draw_line(c, 0, 54, 127, 54);
     result_center(c, tr(app, "< > base    OK edit", "< > tryb  OK edytuj"), 60);
 }
+// Study navigation: category -> group -> operation -> formula/legend/description/calculate.
+static const StudyGroup *study_groups(StudyCategory category, unsigned *n) {
+    switch (category) {
+    case CatScience: *n = sizeof(groups_science)/sizeof(groups_science[0]); return groups_science;
+    case CatElectronics: *n = sizeof(groups_electronics)/sizeof(groups_electronics[0]); return groups_electronics;
+    case CatPhysics: *n = sizeof(groups_physics)/sizeof(groups_physics[0]); return groups_physics;
+    case CatHeat: *n = sizeof(groups_heat)/sizeof(groups_heat[0]); return groups_heat;
+    default: *n = sizeof(groups_smd)/sizeof(groups_smd[0]); return groups_smd;
+    }
+}
+static const char *study_category_title(Calculator *app) {
+    switch (app->study_category) {
+    case CatScience: return tr(app, "SCIENCE", "NAUKOWY");
+    case CatElectronics: return tr(app, "ELECTRONICS", "ELEKTRONIKA");
+    case CatPhysics: return tr(app, "PHYSICS", "FIZYKA");
+    case CatHeat: return tr(app, "HEAT", "CIEPLO");
+    default: return tr(app, "SMD CODES", "KODY SMD");
+    }
+}
+static const char *study_op_title(Calculator *app, unsigned id) {
+    if (app->study_category == CatScience)
+        return id == SciCount ? tr(app, "Expression palette", "Paleta wyrazen") :
+               app->polish ? science_title_pl[id] : science_forms[id].title;
+    if (app->study_category == CatSmd)
+        return id == 0 ? tr(app, "Resistor", "Rezystor") : tr(app, "Capacitor", "Kondensator");
+    return app->polish ? lab_title_pl[id] : lab_formulas[id].title;
+}
+static const StudyLesson *study_lesson(const Calculator *app) {
+    switch (app->study_kind) {
+    case StudyLab: return &study_lab[app->formula];
+    case StudyScience: return &study_science[app->science_index];
+    case StudyProg: return &study_generic[0];
+    case StudySmdR: return &study_generic[1];
+    case StudySmdC: return &study_generic[2];
+    default: return &study_generic[3];
+    }
+}
+static const char *study_title(Calculator *app) {
+    if (app->study_kind == StudyLab) return study_op_title(app, app->formula);
+    if (app->study_kind == StudyScience) return study_op_title(app, app->science_index);
+    if (app->study_kind == StudyProg) return tr(app, "Number bases", "Systemy liczbowe");
+    if (app->study_kind == StudySmdR) return tr(app, "SMD resistor", "Rezystor SMD");
+    if (app->study_kind == StudySmdC) return tr(app, "SMD capacitor", "Kondensator SMD");
+    return tr(app, "Expressions", "Wyrazenia");
+}
+static unsigned study_text_rows(const char *text) {
+    unsigned n = 1;
+    for (; *text; ++text) if (*text == '\n') ++n;
+    return n;
+}
+static const char *study_text(Calculator *app) {
+    const StudyLesson *l = study_lesson(app);
+    return app->page == PageStudyLegend ? l->legend[app->polish] : l->description[app->polish];
+}
+static unsigned study_pages(Calculator *app) {
+    if (app->page == PageStudyFormula) return study_lesson(app)->n;
+    return (study_text_rows(study_text(app)) + 3) / 4;
+}
+static void study_page_start(Calculator *app, Page page) {
+    app->page = page;
+    app->study_page = 0;
+}
+static void study_select_operation(Calculator *app, unsigned id) {
+    if (app->study_category == CatScience) {
+        app->study_kind = id == SciCount ? StudyAdvanced : StudyScience;
+        app->science_index = id;
+    } else if (app->study_category == CatSmd) {
+        app->study_kind = id == 0 ? StudySmdR : StudySmdC;
+    } else {
+        app->study_kind = StudyLab;
+        app->formula = id;
+        app->physics = app->study_category == CatPhysics;
+        app->thermal = app->study_category == CatHeat;
+    }
+    app->action_index = 0;
+    app->page = PageStudyAction;
+}
+static void study_bounded(Canvas *c, unsigned x, unsigned y, const char *str, unsigned width) {
+    char buf[64];
+    snprintf(buf, sizeof buf, "%.63s", str);
+    unsigned n = (unsigned)strlen(buf);
+    if (canvas_string_width(c, buf) > width && n > 1) {
+        do { --n; buf[n] = 0; } while (n > 1 && (unsigned)canvas_string_width(c, buf) + 5u > width);
+        buf[n] = '.'; buf[n+1] = 0;
+    }
+    canvas_draw_str(c, x, y, buf);
+}
+static void study_header(Canvas *c, const char *title, unsigned selected, unsigned count) {
+    canvas_set_font(c, FontSecondary);
+    char pos[24];
+    snprintf(pos, sizeof pos, "%u/%u", selected + 1, count);
+    unsigned w = canvas_string_width(c, pos);
+    study_bounded(c, 2, 8, title, w < 118 ? 121-w : 5);
+    right_text(c, 127, 8, pos, 40);
+    canvas_draw_line(c, 0, 10, 127, 10);
+}
+static void study_footer(Canvas *c, const char *s) {
+    canvas_set_font(c, FontSecondary);
+    canvas_draw_line(c, 0, 53, 127, 53);
+    result_center(c, s, 61);
+}
+static unsigned study_first(unsigned selected, unsigned count) {
+    // At most four rows, keeping the footer and title separate.
+    return selected >= 4 ? (selected < count ? selected - 3 : 0) : 0;
+}
+static void draw_study_menu(Canvas *c, Calculator *app) {
+    unsigned sel, count, first, n;
+    const StudyGroup *groups = study_groups(app->study_category, &n);
+    const StudyGroup *g = &groups[app->group_index < n ? app->group_index : 0];
+    const char *title;
+    const char *const action_en[] = {"Formula", "Legend / units", "Description / example", "Calculate"};
+    const char *const action_pl[] = {"Wzor", "Legenda / jednostki", "Opis / przyklad", "Oblicz"};
+    if (app->page == PageTools) {
+        title = "DR.MOSFET";
+        sel = app->menu; count = 8;
+    } else if (app->page == PageStudyGroups) {
+        title = study_category_title(app); sel = app->group_index; count = n;
+    } else if (app->page == PageStudyOps) {
+        title = g->title[app->polish]; sel = app->op_index; count = g->n;
+    } else {
+        title = study_title(app); sel = app->action_index; count = 4;
+    }
+    study_header(c, title, sel, count);
+    first = study_first(sel, count);
+    for (unsigned i = 0; i < 4 && first + i < count; ++i) {
+        unsigned ix = first+i;
+        const char *label = app->page == PageTools ?
+            (app->polish ? tools_pl[ix] : tools_labels[ix]) :
+            app->page == PageStudyGroups ? groups[ix].title[app->polish] :
+            app->page == PageStudyOps ? study_op_title(app, g->id[ix]) :
+            (app->polish ? action_pl[ix] : action_en[ix]);
+        unsigned y = 12 + i*10;
+        bool selected = ix == sel;
+        if (selected) canvas_draw_box(c, 0, y, 128, 10);
+        canvas_set_color(c, selected ? ColorWhite : ColorBlack);
+        study_bounded(c, 3, y+8, label, 122);
+        canvas_set_color(c, ColorBlack);
+    }
+    study_footer(c, tr(app, "OK select | Back", "OK wybierz | Wroc"));
+}
+static void draw_study_formula(Canvas *c, Calculator *app) {
+    const StudyLesson *l = study_lesson(app);
+    const StudyEquation *e = &l->eq[app->study_page];
+    study_header(c, tr(app,"FORMULA","WZOR"),app->study_page,l->n);
+    canvas_set_font(c, FontSecondary);
+    char left[24];
+    snprintf(left,sizeof left,"%s%s",e->lhs,e->lhs[0]?" = ":"");
+    if (e->den) {
+        unsigned nw = canvas_string_width(c,e->num), dw = canvas_string_width(c,e->den);
+        unsigned frac = (nw>dw?nw:dw)+4, lw=canvas_string_width(c,left), total=lw+frac;
+        if (total <= 126) {
+            unsigned start=(128-total)/2, mid=start+lw+frac/2;
+            canvas_draw_str(c,start,34,left);
+            canvas_draw_str_aligned(c,mid,24,AlignCenter,AlignCenter,e->num);
+            canvas_draw_line(c,start+lw,31,start+lw+frac-1,31);
+            canvas_draw_str_aligned(c,mid,40,AlignCenter,AlignCenter,e->den);
+        } else {
+            // Long expression: separate lhs from centered numerator/denominator.
+            canvas_draw_str(c,2,18,left);
+            canvas_draw_str_aligned(c,64,25,AlignCenter,AlignCenter,e->num);
+            canvas_draw_line(c,(128-frac)/2,32,(128+frac)/2-1,32);
+            canvas_draw_str_aligned(c,64,42,AlignCenter,AlignCenter,e->den);
+        }
+    } else {
+        char eq[64];
+        snprintf(eq,sizeof eq,"%s%s",left,e->num);
+        if(canvas_string_width(c,eq)<=124) result_center(c,eq,34);
+        else {
+            result_center(c,left,24);
+            result_center(c,e->num,40);
+        }
+    }
+    study_footer(c, app->study_page+1<l->n ? tr(app,"OK next | Back","OK dalej | Wroc") :
+                                               tr(app,"OK legend | Back","OK legenda | Wroc"));
+}
+static void draw_study_text(Canvas *c, Calculator *app) {
+    unsigned count = study_pages(app);
+    study_header(c, app->page == PageStudyLegend ? tr(app,"LEGEND","LEGENDA") :
+                                                  tr(app,"DESCRIPTION","OPIS / PRZYKLAD"),
+                 app->study_page,count);
+    const char *p=study_text(app);
+    for(unsigned i=0; *p && i<app->study_page*4; ++i) {
+        const char *next=strchr(p,'\n');
+        p=next?next+1:p+strlen(p);
+    }
+    for(unsigned i=0; *p && i<4; ++i) {
+        char line[24];
+        const char *next=strchr(p,'\n');
+        unsigned len=next?(unsigned)(next-p):(unsigned)strlen(p);
+        if(len>=sizeof line)len=sizeof line-1;
+        memcpy(line,p,len);line[len]=0;
+        study_bounded(c,2,20+i*10,line,124);
+        p=next?next+1:p+strlen(p);
+    }
+    const char *footer = app->study_page+1<count ? tr(app,"OK next | Back","OK dalej | Wroc") :
+        app->page==PageStudyLegend ? tr(app,"OK description","OK opis | Wroc") :
+        tr(app,"OK calculate","OK oblicz | Wroc");
+    study_footer(c,footer);
+}
 static void draw(Canvas *c, void *ctx) {
     Calculator *app = ctx;
     furi_mutex_acquire(app->lock, FuriWaitForever);
@@ -486,17 +726,19 @@ static void draw(Canvas *c, void *ctx) {
     canvas_set_color(c, ColorBlack);
     canvas_set_font(c, FontSecondary);
     switch (app->page) {
-    case PageTools: {
-        canvas_draw_str(c, 2, 8, "DR.MOSFET MENU");
-        char step[12];
-        snprintf(step, sizeof step, "%u/7", app->menu + 1);
-        right_text(c, 127, 8, step, 30);
-        unsigned first = app->menu < 5 ? 0 : app->menu - 4;
-        for (unsigned i = 0; i < 5; i++)
-            item(c, app->polish ? tools_pl[first + i] : tools_labels[first + i], i,
-                 app->menu == first + i);
+    case PageTools:
+    case PageStudyGroups:
+    case PageStudyOps:
+    case PageStudyAction:
+        draw_study_menu(c,app);
         break;
-    }
+    case PageStudyFormula:
+        draw_study_formula(c,app);
+        break;
+    case PageStudyLegend:
+    case PageStudyDescription:
+        draw_study_text(c,app);
+        break;
     case PageScienceMenu: {
         canvas_draw_str(c, 2, 8, tr(app, "SCIENCE (DEG)", "NAUKOWY (DEG)"));
         char index[16];
@@ -573,14 +815,15 @@ static void draw(Canvas *c, void *ctx) {
         }
         canvas_set_font(c, FontSecondary);
         canvas_draw_line(c, 0, 53, 127, 53);
-        result_center(c, tr(app, "OK again | Back menu", "OK ponow | Wroc"), 60);
+        result_center(c, tr(app, "OK again | Back", "OK ponow | Wroc"), 60);
         break;
     case PageLab: {
-        canvas_draw_str(c, 2, 8, app->physics ? tr(app, "PHYSICS / WAVES", "FIZYKA I FALE")
-                                              : tr(app, "ELECTRONICS", "ELEKTRONIKA"));
-        unsigned start = app->physics ? LAB_ELECTRONICS_COUNT : 0;
-        unsigned end = app->physics ? LAB_COUNT : LAB_ELECTRONICS_COUNT;
-        char step[12];
+        canvas_draw_str(c, 2, 8, app->thermal ? tr(app, "HEAT", "CIEPLO")
+            : app->physics ? tr(app, "PHYSICS / WAVES", "FIZYKA I FALE")
+                           : tr(app, "ELECTRONICS", "ELEKTRONIKA"));
+        unsigned start = app->thermal ? LAB_PHYSICS_END : app->physics ? LAB_ELECTRONICS_COUNT : 0;
+        unsigned end = app->thermal ? LAB_COUNT : app->physics ? LAB_PHYSICS_END : LAB_ELECTRONICS_COUNT;
+        char step[24];
         snprintf(step, sizeof step, "%u/%u", app->formula - start + 1, end - start);
         right_text(c, 127, 8, step, 32);
         unsigned first = app->formula < start + 5 ? start : app->formula - 4;
@@ -622,20 +865,39 @@ static void draw(Canvas *c, void *ctx) {
             canvas_set_font(c, FontPrimary);
             right_text(c, 126, 50, app->lab_shift, 124);
         } else {
+            if (app->thermal && !app->status) {
+                static const char *const equations[] = {
+                    "dT=P*t/(4186*L)", "t=4186*L*dT/P/60", "P=4186*L*dT/t",
+                    "dT=P*t/(1206*V)", "t=1206*V*dT/P/60", "P=H*dT",
+                    "E=P*t/3600", "P=80*A", "P=A*q", "P=U*A*dT", "dT=Pnet*t/C/3600"
+                };
+                canvas_set_font(c, FontSecondary);
+                result_center(c, equations[app->formula - LAB_PHYSICS_END], 19);
+            }
             canvas_set_font(c, FontPrimary);
             result_center(c, local_status(app, app->lab_result), 31);
             canvas_set_font(c, FontSecondary);
             if (!app->status) {
-                result_center(c, lab_formulas[app->formula].unit, 43);
+                result_center(c, lab_formulas[app->formula].unit, app->thermal ? 40 : 43);
                 if (app->formula >= 30 && app->formula <= 32)
                     right_text(c, 126, 47, tr(app, "Free space", "W prozni"), 95);
+                if (app->thermal) {
+                    const char *note = app->formula <= 36 ? tr(app, "No boil/losses", "Bez wrzenia/strat")
+                        : app->formula <= 38 ? tr(app, "Air only, no losses", "Tylko pow., bez strat")
+                        : app->formula == 41 ? tr(app, "Illustrative only", "Tylko przyklad")
+                        : app->formula == 42 ? tr(app, "Rough estimate", "Szacunek")
+                        : app->formula == 44 ? tr(app, "Net heat, const. C", "Moc netto, stale C")
+                        : app->formula == 40 ? tr(app, "P x t", "P x t")
+                        : tr(app, "Steady state", "Stan ustalony");
+                    result_center(c, note, 49);
+                }
             } else if (doppler_form(app)) {
                 result_center(c, tr(app, "Check speed and temp.", "Sprawdz predk. i T"), 44);
             }
         }
         canvas_set_font(c, FontSecondary);
         canvas_draw_line(c, 0, 53, 127, 53);
-        result_center(c, tr(app, "OK again | Back menu", "OK ponow | Wroc"), 60);
+        result_center(c, tr(app, "OK again | Back", "OK ponow | Wroc"), 60);
         break;
     case PageSmd:
         canvas_draw_str(c, 1, 7,
@@ -680,7 +942,7 @@ static void draw(Canvas *c, void *ctx) {
         break;
     default:
         if (!app->expr[0] && app->page == PageCalc)
-            canvas_draw_str(c, 1, 8, tr(app, "MNU = menu", "MNU = menu"));
+            canvas_draw_str(c, 1, 8, tr(app, "Hold OK: menu", "Trzymaj OK: menu"));
         right_text(c, 127, 8, app->expr[0] ? app->expr : "0", 126);
         canvas_draw_line(c, 0, 10, 127, 10);
         canvas_draw_str(c, 1, 18, "=");
@@ -871,6 +1133,8 @@ static void smd_select(Calculator *app, const char *key) {
     }
     if (!strcmp(key, "R/C")) {
         app->smd_cap = !app->smd_cap;
+        app->study_kind = app->smd_cap ? StudySmdC : StudySmdR;
+        app->op_index = app->smd_cap ? 1 : 0;
         app->smd_code[0] = 0;
         smd_update(app);
         return;
@@ -986,39 +1250,59 @@ static void evaluate(Calculator *app) {
     } else
         strcpy(app->result, calc_error(s));
 }
+static void study_begin_calculation(Calculator *app) {
+    app->action_index=3;
+    if(app->study_kind==StudyLab) lab_begin(app);
+    else if(app->study_kind==StudyScience || app->study_kind==StudyAdvanced) {
+        if(app->study_kind==StudyAdvanced)app->science_index=SciCount;
+        science_begin(app);
+    } else if(app->study_kind==StudyProg) {
+        app->page=PageProg; app->row=3; app->col=0; app->base=10;
+        app->prog[0]=0; app->status=0;
+    } else {
+        app->page=PageSmd; app->row=3; app->col=0; app->smd_code[0]=0;
+        app->smd_cap=app->study_kind==StudySmdC; smd_update(app);
+    }
+}
 static void select_key(Calculator *app) {
     const char *key;
     switch (app->page) {
     case PageTools:
-        if (app->menu == 0) {
-            app->page = PageScienceMenu;
-            app->science_index = 0;
-        } else if (app->menu == 1) {
-            app->page = PageLab;
-            app->physics = false;
-            app->formula = 0;
-        } else if (app->menu == 2) {
-            app->physics = true;
-            app->page = PageLab;
-            app->formula = LAB_ELECTRONICS_COUNT;
-        } else if (app->menu == 3) {
-            app->page = PageProg;
-            app->row = 3;
-            app->col = 0;
-            app->base = 10;
-            app->prog[0] = 0;
-            app->status = 0;
-        } else if (app->menu == 4) {
-            app->page = PageSmd;
-            app->row = 3;
-            app->col = 0;
-            app->smd_code[0] = 0;
-            smd_update(app);
-        } else if (app->menu == 5) {
-            app->polish = !app->polish;
-            save_language(app->polish);
-        } else
-            home(app);
+        if(app->menu==0) home(app);
+        else if(app->menu==7) {
+            app->polish=!app->polish; save_language(app->polish);
+        } else if(app->menu==5) {
+            app->study_kind=StudyProg; app->action_index=0;app->page=PageStudyAction;
+        } else {
+            app->study_category=app->menu==1?CatScience:app->menu==2?CatElectronics:
+                app->menu==3?CatPhysics:app->menu==4?CatHeat:CatSmd;
+            app->group_index=0;app->op_index=0;
+            app->page=app->study_category==CatSmd?PageStudyOps:PageStudyGroups;
+        }
+        break;
+    case PageStudyGroups:
+        app->op_index=0;app->page=PageStudyOps;
+        break;
+    case PageStudyOps: {
+        unsigned count;
+        const StudyGroup *groups=study_groups(app->study_category,&count);
+        if(app->group_index<count&&app->op_index<groups[app->group_index].n)
+            study_select_operation(app,groups[app->group_index].id[app->op_index]);
+        break;
+    }
+    case PageStudyAction:
+        if(app->action_index==0)study_page_start(app,PageStudyFormula);
+        else if(app->action_index==1)study_page_start(app,PageStudyLegend);
+        else if(app->action_index==2)study_page_start(app,PageStudyDescription);
+        else study_begin_calculation(app);
+        break;
+    case PageStudyFormula:
+    case PageStudyLegend:
+    case PageStudyDescription:
+        if(app->study_page+1<study_pages(app))++app->study_page;
+        else if(app->page==PageStudyFormula){app->action_index=1;study_page_start(app,PageStudyLegend);}
+        else if(app->page==PageStudyLegend){app->action_index=2;study_page_start(app,PageStudyDescription);}
+        else study_begin_calculation(app);
         break;
     case PageScience:
         key = fn_tokens[app->row][app->col];
@@ -1097,9 +1381,7 @@ static void select_key(Calculator *app) {
         break;
     default:
         key = labels[app->row][app->col];
-        if (!strcmp(key, "F"))
-            open_tools(app);
-        else if (!strcmp(key, "C"))
+        if (!strcmp(key, "C"))
             reset(app);
         else if (!strcmp(key, "="))
             evaluate(app);
@@ -1107,6 +1389,8 @@ static void select_key(Calculator *app) {
             insert_token(app, "^2");
         else if (!strcmp(key, "sqrt"))
             insert_token(app, "sqrt(");
+        else if (!strcmp(key, "cbrt"))
+            insert_token(app, "cbrt(");
         else
             insert_token(app, key);
         break;
@@ -1116,10 +1400,23 @@ static bool back(Calculator *app) {
     app->status = 0;
     switch (app->page) {
     case PageTools:
-        home(app);
+        return false;
+    case PageStudyGroups:
+        app->page=PageTools;
+        break;
+    case PageStudyOps:
+        app->page=app->study_category==CatSmd?PageTools:PageStudyGroups;
+        break;
+    case PageStudyAction:
+        app->page=app->study_kind==StudyProg?PageTools:PageStudyOps;
+        break;
+    case PageStudyFormula:
+    case PageStudyLegend:
+    case PageStudyDescription:
+        app->page=PageStudyAction;
         break;
     case PageScience:
-        app->page = PageScienceMenu;
+        app->page = PageStudyAction;
         break;
     case PageScienceMenu:
         open_tools(app);
@@ -1131,10 +1428,10 @@ static bool back(Calculator *app) {
             --app->field;
             strcpy(app->scratch, app->form_text[app->field]);
         } else
-            app->page = PageScienceMenu;
+            app->page = PageStudyAction;
         break;
     case PageScienceResult:
-        app->page = PageScienceMenu;
+        app->page = PageStudyAction;
         break;
     case PageLab:
         open_tools(app);
@@ -1147,16 +1444,16 @@ static bool back(Calculator *app) {
             app->unit_choice = app->form_units[app->field];
             strcpy(app->scratch, app->form_text[app->field]);
         } else
-            app->page = PageLab;
+            app->page = PageStudyAction;
         break;
     case PageLabResult:
-        app->page = PageLab;
+        app->page = PageStudyAction;
         break;
     case PageProg:
         if (app->prog[0])
             erase_text(app->prog);
         else
-            open_tools(app);
+            app->page=PageStudyAction;
         break;
     case PageProgResult:
         app->page = PageProg;
@@ -1166,11 +1463,13 @@ static bool back(Calculator *app) {
             erase_text(app->smd_code);
             smd_update(app);
         } else
-            open_tools(app);
+            app->page=PageStudyAction;
         break;
     default:
         if (app->expr[0])
             erase(app);
+        else if(app->page==PageCalc)
+            open_tools(app);
         else
             return false;
         break;
@@ -1178,14 +1477,31 @@ static bool back(Calculator *app) {
     return true;
 }
 static void navigate(Calculator *app, InputKey key) {
+    if(app->page==PageStudyGroups||app->page==PageStudyOps||app->page==PageStudyAction){
+        unsigned n;const StudyGroup *g=study_groups(app->study_category,&n);
+        unsigned *index=app->page==PageStudyGroups?&app->group_index:
+                        app->page==PageStudyOps?&app->op_index:&app->action_index;
+        unsigned count=app->page==PageStudyGroups?n:
+                       app->page==PageStudyOps?g[app->group_index].n:4;
+        if(key==InputKeyUp)*index=(*index+count-1)%count;
+        if(key==InputKeyDown)*index=(*index+1)%count;
+        return;
+    }
+    if(app->page==PageStudyFormula||app->page==PageStudyLegend||app->page==PageStudyDescription){
+        if((key==InputKeyUp||key==InputKeyLeft)&&app->study_page>0)--app->study_page;
+        if((key==InputKeyDown||key==InputKeyRight)&&app->study_page+1<study_pages(app))++app->study_page;
+        return;
+    }
     if (app->page == PageTools || app->page == PageLab || app->page == PageScienceMenu) {
         unsigned *i = app->page == PageTools         ? &app->menu
                       : app->page == PageScienceMenu ? &app->science_index
                                                      : &app->formula;
-        unsigned start = app->page == PageLab && app->physics ? LAB_ELECTRONICS_COUNT : 0;
-        unsigned n = app->page == PageTools ? 7
+        unsigned start = app->page != PageLab ? 0
+            : app->thermal ? LAB_PHYSICS_END : app->physics ? LAB_ELECTRONICS_COUNT : 0;
+        unsigned n = app->page == PageTools ? 8
                      : app->page == PageScienceMenu ? (unsigned)SciCount + 1
-                     : app->physics ? LAB_COUNT - LAB_ELECTRONICS_COUNT : LAB_ELECTRONICS_COUNT;
+                     : app->thermal ? LAB_COUNT - LAB_PHYSICS_END
+                     : app->physics ? LAB_PHYSICS_END - LAB_ELECTRONICS_COUNT : LAB_ELECTRONICS_COUNT;
         if (key == InputKeyUp)
             *i = start + (*i - start + n - 1) % n;
         if (key == InputKeyDown)
@@ -1223,6 +1539,27 @@ static void navigate(Calculator *app, InputKey key) {
     if (key == InputKeyRight)
         app->col = (app->col + 1) % cols;
 }
+static void handle_ok(Calculator *app, InputType type) {
+    if (type == InputTypePress || type == InputTypeRelease) {
+        app->ok_held = false;
+    } else if (type == InputTypeLong && !app->ok_held) {
+        app->ok_held = true;
+        if (app->page == PageCalc || app->page == PageScience)
+            open_tools(app);
+        else if (app->page == PageLabInput)
+            lab_next(app);
+        else if (app->page == PageScienceInput)
+            science_next(app);
+        else if (app->page == PageProg)
+            prog_select(app, "=");
+        else if (app->page == PageSmd)
+            smd_update(app);
+        else
+            select_key(app);
+    } else if (type == InputTypeShort && !app->ok_held) {
+        select_key(app);
+    }
+}
 int32_t drmosfet_calculator_app(void *context) {
     UNUSED(context);
     Calculator app = {0};
@@ -1233,6 +1570,9 @@ int32_t drmosfet_calculator_app(void *context) {
     strcpy(app.ans, "0");
     app.row = 3;
     app.col = 0;
+    app.saved_row=3;
+    app.saved_col=0;
+    app.page=PageTools;
     ViewPort *vp = view_port_alloc();
     view_port_draw_callback_set(vp, draw, &app);
     view_port_input_callback_set(vp, input, &app);
@@ -1263,23 +1603,10 @@ int32_t drmosfet_calculator_app(void *context) {
                 home(&app);
             else
                 open_tools(&app);
-        } else if (event.type == InputTypeLong && event.key == InputKeyOk) {
-            if (app.page == PageCalc)
-                evaluate(&app);
-            else if (app.page == PageLabInput)
-                lab_next(&app);
-            else if (app.page == PageScienceInput)
-                science_next(&app);
-            else if (app.page == PageProg)
-                prog_select(&app, "=");
-            else if (app.page == PageSmd)
-                smd_update(&app);
-            else
-                select_key(&app);
+        } else if (event.key == InputKeyOk) {
+            handle_ok(&app, event.type);
         } else if (event.type == InputTypeShort || event.type == InputTypeRepeat) {
-            if (event.key == InputKeyOk && event.type == InputTypeShort)
-                select_key(&app);
-            else if (event.key == InputKeyBack && event.type == InputTypeShort)
+            if (event.key == InputKeyBack && event.type == InputTypeShort)
                 exit_pending = !back(&app);
             else
                 navigate(&app, event.key);

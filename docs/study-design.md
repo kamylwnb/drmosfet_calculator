@@ -1,0 +1,5 @@
+# Study menu (2.8)
+
+Start: categories. Choose Scientific, Electronics, Physics or Heat; choose a group and operation. An operation always opens its own menu: Formula, Legend / units, Description / example, Calculate. Formula pages show real stacked numerator / denominator and fraction bars; select OK to continue through the formula steps, legend and description to calculation. Choose Calculate directly for familiar operations. Back returns to the preceding menu and selection. Existing expressions, 64-bit bases, SMD R/C and all 62 math/electronics/physics forms retained.
+
+Use the directional pad and OK. The first menu item opens the unrestricted expression calculator. Short OK enters the selected key, including graphical square/cube roots; long OK returns to categories without changing the expression. Select = to evaluate. Back with no expression returns to categories; hold Back exits the application. In numeric forms, UNIT/JEDN changes the input unit and = advances. In the programmer, left/right in result changes base; the SMD resistor/capacitor decoder has its own study menus. All formulas are ideal models with assumptions on the description page.

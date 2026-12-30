@@ -1,3 +1,15 @@
+v2.8:
+
+- Dedicated study menus for each calculation: formula, legend and units, worked description, then calculation.
+- Natural category and group navigation, stacked fractions and multi-step equations.
+- Graphical square/cube-root keys on the main keypad; hold OK to open categories without changing the expression. Select = to evaluate.
+- All 62 dedicated scientific/electronics/physics/heat calculations, base conversion, SMD, and full expression calculator retained in English and Polish.
+
+v2.6:
+- Heat menu: aquarium/water rise, kettle time, heater power, air-only room rise/time, building heat loss, energy, illustrative and custom area estimates, conductive loss and net heat model.
+- Visible formulas, seconds/minutes/hours, assumptions, English/Polish labels.
+- Existing scientific, electronics, physics and programmer functions retained.
+
 v2.5:
 - Waits for Back release before closing; removes the GUI viewport before freeing callbacks and state.
 - Shortened main keypad menu label and disabled invalid resistor-only input in capacitor mode.

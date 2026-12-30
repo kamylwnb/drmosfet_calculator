@@ -11,5 +11,8 @@ A scientific calculator and electronics toolbox for Flipper Zero.
 - Resistor and capacitor marking decoder.
 - Decimal, hexadecimal and binary conversion.
 - English and Polish interfaces.
+- Dedicated study menus for each calculation: formula with stacked fractions, symbol legend/units, worked example and a guided calculator.
 
-Use the direction buttons and OK to enter a calculation. Hold OK to evaluate; MNU (Menu) or holding Up opens the tools menu. In calculation forms, = advances to the next step or result; UNIT changes units.
+Use the direction buttons and OK to enter a calculation. Select = and press OK to evaluate. Hold OK (or Up) to open the tools menu. The radical keys enter sqrt( and cbrt( in the expression. In calculation forms, = advances to the next step or result; UNIT changes units.
+
+Heat tools: water, kettle, aquarium, room air, building heat loss, estimates, energy and effective-capacity models. Ideal calculations with stated assumptions, not real heater sizing or thermostat settings.

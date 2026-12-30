@@ -1,0 +1,96 @@
+[
+  {
+    "name": "sound-approach",
+    "values": [
+      "1000",
+      "36",
+      "20"
+    ],
+    "units": [
+      0,
+      1,
+      0
+    ],
+    "image": "01-sound-approach.png"
+  },
+  {
+    "name": "sound-recede",
+    "values": [
+      "1000",
+      "-36",
+      "20"
+    ],
+    "units": [
+      0,
+      1,
+      0
+    ],
+    "image": "02-sound-recede.png"
+  },
+  {
+    "name": "radio-shift",
+    "values": [
+      "433",
+      "100"
+    ],
+    "units": [
+      2,
+      0
+    ],
+    "image": "03-radio-shift.png"
+  },
+  {
+    "name": "lambda",
+    "values": [
+      "433"
+    ],
+    "units": [
+      2
+    ],
+    "image": "04-lambda.png"
+  },
+  {
+    "name": "quarter-antenna",
+    "values": [
+      "433"
+    ],
+    "units": [
+      2
+    ],
+    "image": "05-quarter-antenna.png"
+  },
+  {
+    "name": "half-antenna",
+    "values": [
+      "433"
+    ],
+    "units": [
+      2
+    ],
+    "image": "06-half-antenna.png"
+  },
+  {
+    "name": "sound-speed-neg",
+    "values": [
+      "-10"
+    ],
+    "units": [
+      0
+    ],
+    "image": "07-sound-speed-neg.png"
+  },
+  {
+    "name": "domain",
+    "values": [
+      "1000",
+      "400",
+      "20"
+    ],
+    "units": [
+      0,
+      0,
+      0
+    ],
+    "image": "08-domain.png"
+  }
+]

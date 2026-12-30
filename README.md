@@ -2,9 +2,9 @@
 
 A pocket calculator for Flipper Zero, built for electronics work and everyday mathematics.
 
-![Calculator](screenshots/calculator-25.png)
+![Calculator](screenshots/calculator-28.png)
 
-Install from [Flipper Lab](https://lab.flipper.net/apps/drmosfet_calculator) (catalog may lag the source version).
+This repository contains the calculator source and build instructions. Build from the repository root with uFBT.
 
 ## Features
 
@@ -17,15 +17,27 @@ Install from [Flipper Lab](https://lab.flipper.net/apps/drmosfet_calculator) (ca
 - 64-bit decimal, hexadecimal and binary conversion.
 - English and Polish menu options.
 
+## Study menu
+
+See [Study menu](docs/study-design.md) for the new category tree, mathematical fraction display, legends, examples and guided calculation.
+
 ## Controls
 
 Use the directional pad to select keys and OK to enter a digit or operation.
-Hold OK to evaluate the expression. Back deletes the last character; hold Back to exit.
-MNU (Menu) or holding Up opens the tools menu. In forms, the step indicator shows the current field, = advances to the next field or displays the result, and UNIT changes the current field's unit. Back erases a character; with an empty field it returns to the preceding field in science, electronics and physics forms.
+Select = and press OK to evaluate the expression. Back deletes the last character; hold Back to exit.
+Hold OK (or Up) to open the tools menu. The radical keys enter sqrt( and cbrt( in the expression. In forms, the step indicator shows the current field, = advances to the next field or displays the result, and UNIT changes the current field's unit. Back erases a character; with an empty field it returns to the preceding field in science, electronics and physics forms.
 
 ## Physics and waves
 
 In the Doppler speed field, the +/- button switches between approach and recession. The chosen direction is shown on screen. Speed starts in km/h; switch to m/s with UNIT. Radio frequency and RF wavelength forms start in MHz. The output shows both received frequency (in the input unit) and signed shift in Hz. Use positive radial velocity for approach and negative for recession. The sound Doppler result is the received frequency, for a stationary listener and subsonic moving source. Sound speed is approximated by 331.3 + 0.606*T in m/s, for dry air between -50 and 60 C. The radio result is the signed frequency shift from the one-way longitudinal relativistic Doppler formula. Antenna lengths use ideal free-space wavelength and do not account for practical tuning or end effects. UNIT switches Hz/kHz/MHz or m/s/km/h. No radio transmissions or measurements are performed.
+
+## Heat (Cieplo)
+Hold OK, then select Heat (Cieplo). Select Aquarium/water temperature rise, kettle heating time, water heater power, room air temperature rise/time, building heat loss, energy, illustrative quick area estimate, custom area estimate, wall conduction, or net temperature change with effective thermal capacity. Time input defaults to minutes; UNIT switches seconds/minutes/hours. Values are heating-only, temperature **differences** in degrees Celsius/Kelvin. Results are ideal estimates, not thermostat settings or appliance instructions.
+- Water: density approximately 1 kg/L; c = 4186 J/(kg K), liquid only. Delta T = P*t/(4186*L); t = 4186*L*Delta T/P; P = 4186*L*Delta T/t. Use effective heat delivered to water if known. No boiling, phase change, evaporation, tank loss or heat capacity of vessel included. Never use as an aquarium temperature limit or to run a kettle dry.
+- Air only: rho=1.2 kg/m3, cp=1005 J/(kg K). Delta T=P*t/(1206*V). Room walls/furniture, ventilation and heat losses are omitted; not a prediction of actual room heating time.
+- Building: H*Delta T in W (total heat loss H in W/K), or U*A*Delta T for one surface; no ventilation term unless included in H. Net heat model Delta T=P_net*t/3600/Ceff with Ceff in Wh/K and t in seconds; assumes constant net heat and thermal capacity.
+- Quick 80 W/m2 is an **illustrative arithmetic assumption**, not a universal design value. Custom area form allows a known specific heat-load rate W/m2. Accurate heater sizing needs fabric and ventilation losses, design weather and local standards.
+- Energy E=P*t/3600 Wh. Example: 1.5 kW for 10 minutes = 250 Wh.
 
 ## Build and tests
 

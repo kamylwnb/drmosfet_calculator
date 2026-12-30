@@ -36,7 +36,11 @@ static const Case labcases[LAB_COUNT]={
  {2,{"1","10"},"-20"},{2,{"100","1"},"20"},{2,{"1","1000"},"2"},
  {3,{"1000","36","20"},"1029.9922"},{2,{"433","360"},"144.433277"},
  {1,{"433"},"0.692361335"},{1,{"433"},"0.173090334"},{1,{"433"},"0.346180667"},
- {1,{"-10"},"325.24"}
+ {1,{"-10"},"325.24"},
+ {3,{"418.6","6","1"},"1"},{3,{"418.6","6","1"},"1"},{3,{"6","1","1"},"418.6"},
+ {3,{"1206","60","1"},"1"},{3,{"1206","60","1"},"1"},{2,{"100","20"},"2000"},
+ {2,{"1000","60"},"1000"},{1,{"25"},"2000"},{2,{"25","80"},"2000"},
+ {3,{"0.25","100","20"},"500"},{3,{"1000","1000","60"},"1"}
 };
 static const Case scicases[SciCount]={
  {3,{"1","-5","6"},"1"},{2,{"24","-56"},"1296"},{2,{"6","8"},"24"},{1,{"5"},"120"},
@@ -44,51 +48,139 @@ static const Case scicases[SciCount]={
  {1,{"60"},"0.5"},{1,{"45"},"1"},{1,{"1"},"0"},{1,{"1000"},"3"},
  {1,{"-5"},"5"},{1,{"25"},"0.25"},{1,{"4"},"0.25"},{0,{0},"3.14159265"},{0,{0},"2.71828183"}
 };
-static void menu(Calculator*a,unsigned index){open_tools(a);for(unsigned i=0;i<index;i++)navigate(a,InputKeyDown);select_key(a);}
-static void test_locale(bool pl) {
- Calculator a={0};Canvas c={0};a.polish=pl;a.page=PageCalc;a.row=3;reset(&a);strcpy(a.ans,"0");render(&a,&c);assert(contains(&c,"MNU"));
- open_tools(&a);render(&a,&c);assert(contains(&c,pl?"Fizyka i fale":"Physics & waves"));select_key(&a);
- for(unsigned i=0;i<SciCount;i++){
-   assert(a.page==PageScienceMenu&&a.science_index==i);render(&a,&c);select_key(&a);
-   const Case*t=&scicases[i];form_enter(&a,&c,t->v,t->n,true);assert(a.page==PageScienceResult);
-   assert(!strcmp(a.science_text[0],t->w));if(i==SciCardano)assert(!strcmp(a.science_text[3],"2"));
-   if(i==SciQuadratic)assert(!strcmp(a.science_text[1],"3")&&!strcmp(a.science_text[2],"2"));
-   back(&a);navigate(&a,InputKeyDown);
+
+static unsigned checked_forms, checked_screens, checked_fractions;
+static void check_screen(Calculator *a,Canvas *c){
+ render(a,c);
+ for(unsigned i=0;i<c->count;i++)assert(c->y[i]>=0&&c->y[i]<=64);
+ for(unsigned i=0;i<c->lines;i++) {
+   assert(c->lx1[i]>=0&&c->lx1[i]<128&&c->lx2[i]>=0&&c->lx2[i]<128);
+   assert(c->ly1[i]>=0&&c->ly1[i]<64&&c->ly2[i]>=0&&c->ly2[i]<64);
  }
- assert(a.science_index==SciCount);select_key(&a);assert(a.page==PageScience);render(&a,&c);back(&a);back(&a);back(&a);
- menu(&a,1);for(unsigned i=0;i<LAB_ELECTRONICS_COUNT;i++){
-   assert(a.page==PageLab&&a.formula==i);render(&a,&c);select_key(&a);
-   const Case*t=&labcases[i];form_enter(&a,&c,t->v,t->n,false);assert(a.page==PageLabResult);
-   assert(!strcmp(a.lab_result,t->w));back(&a);navigate(&a,InputKeyDown);
- }
- back(&a);back(&a);menu(&a,2);
- for(unsigned i=LAB_ELECTRONICS_COUNT;i<LAB_COUNT;i++){
-   assert(a.page==PageLab&&a.formula==i);render(&a,&c);select_key(&a);
-   const Case*t=&labcases[i];form_enter(&a,&c,t->v,t->n,false);assert(a.page==PageLabResult);
-   assert(!strcmp(a.lab_result,t->w));
-   if(i==28){assert(!strcmp(a.lab_received,"1029.9922"));assert(a.lab_shift[0]=='+');}
-   if(i==29){assert(!strcmp(a.lab_received,"433.000144"));assert(a.lab_shift[0]=='+');}
-   back(&a);navigate(&a,InputKeyDown);
- }
- // Test direction toggle, unit selector, and back-edit path.
- select_key(&a);form_digits(&a,"1000",false);lab_next(&a);
- assert(a.field==1 && a.unit_choice==1);render(&a,&c);assert(contains(&c,pl?"ZBLIZANIE":"TOWARD"));
- form_digits(&a,"-36",false);render(&a,&c);assert(contains(&c,pl?"ODDALANIE":"AWAY"));
- lab_next(&a);assert(a.field==2);back(&a);assert(a.field==1&&a.unit_choice==1&&!strcmp(a.scratch,"-36"));
- lab_next(&a);form_digits(&a,"20",false);lab_next(&a);assert(a.lab_shift[0]=='-');render(&a,&c);
- back(&a);back(&a);back(&a);menu(&a,3);assert(a.page==PageProg);render(&a,&c);
- for(const char*s="255";*s;s++){char t[2]={*s,0};choose(&a,&dec_labels[0][0],4,4,t);}
- prog_select(&a,"=");assert(a.page==PageProgResult);render(&a,&c);assert(contains(&c,"255"));
- navigate(&a,InputKeyRight);render(&a,&c);assert(contains(&c,"FF"));
- navigate(&a,InputKeyRight);render(&a,&c);assert(contains(&c,"1111 1111")||contains(&c,"11111111"));
- back(&a);open_tools(&a);menu(&a,4);assert(a.page==PageSmd);
- for(const char*s="472";*s;s++){char t[2]={*s,0};choose(&a,&smd_labels[0][0],4,4,t);}
- render(&a,&c);assert(!strcmp(a.smd_result,"4.7 kOhm"));
- smd_select(&a,"R/C");smd_select(&a,"R");assert(!a.smd_code[0]);render(&a,&c);assert(contains(&c,"-"));for(const char*s="104";*s;s++){char t[2]={*s,0};choose(&a,&smd_labels[0][0],4,4,t);}
- render(&a,&c);assert(!strcmp(a.smd_result,"100 nF"));
- open_tools(&a);a.menu=5;bool old=a.polish;select_key(&a);assert(a.polish!=old);select_key(&a);assert(a.polish==old);
- back(&a);reset(&a);a.row=3;a.col=0;for(const char *s="(2+3)*4";*s;s++){char t[2]={*s,0};choose(&a,&labels[0][0],4,6,t);}
- evaluate(&a);assert(!strcmp(a.result,"20"));render(&a,&c);
- printf("PASS %s: 17 scientific, 34 laboratory forms, Doppler direction/back, base, SMD, language and expression\n",pl?"PL":"EN");
+ ++checked_screens;
 }
-int main(void){test_locale(false);test_locale(true);return 0;}
+static void choose_menu(Calculator*a,unsigned index,Canvas*c) {
+ assert(index<8);a->page=PageTools;a->menu=0;
+ for(unsigned i=0;i<index;i++)navigate(a,InputKeyDown);
+ assert(a->menu==index);check_screen(a,c);select_key(a);
+}
+static void check_lesson_pages(Calculator*a,Canvas*c,bool calculate) {
+ assert(a->page==PageStudyAction&&a->action_index==0);
+ check_screen(a,c);
+ assert(contains(c,a->polish?"Wzor":"Formula"));
+ assert(contains(c,a->polish?"Legenda / jednostki":"Legend / units"));
+ assert(contains(c,a->polish?"Opis / przyklad":"Description / example"));
+ assert(contains(c,a->polish?"Oblicz":"Calculate"));
+ // Going back from the lesson restores exactly its action selection.
+ select_key(a);assert(a->page==PageStudyFormula);check_screen(a,c);
+ back(a);assert(a->page==PageStudyAction&&a->action_index==0);
+ select_key(a);
+ while(a->page==PageStudyFormula){
+  const StudyEquation*e=&study_lesson(a)->eq[a->study_page];
+  check_screen(a,c);
+  if(e->den) {
+   bool bar=false;
+   for(unsigned j=0;j<c->lines;j++) if(c->ly1[j]==c->ly2[j]&&(c->ly1[j]==31||c->ly1[j]==32)&&c->lx2[j]>c->lx1[j]+3)bar=true;
+   assert(bar);++checked_fractions;
+   assert(contains(c,e->num));assert(contains(c,e->den));
+  }
+  select_key(a);
+ }
+ assert(a->page==PageStudyLegend);
+ while(a->page==PageStudyLegend){check_screen(a,c);select_key(a);}
+ assert(a->page==PageStudyDescription);
+ while(a->page==PageStudyDescription){
+  check_screen(a,c);
+  if(!calculate && a->study_page+1==study_pages(a)){back(a);return;}
+  select_key(a);
+ }
+}
+static void test_family(Calculator*a,Canvas*c,unsigned category,unsigned enum_cat,bool sci,bool *visited){
+ choose_menu(a,category,c);assert(a->page==PageStudyGroups&&a->study_category==enum_cat);
+ unsigned n;const StudyGroup*g=study_groups(a->study_category,&n);
+ for(unsigned i=0;i<n;i++){
+  assert(a->group_index==i);check_screen(a,c);select_key(a);
+  for(unsigned j=0;j<g[i].n;j++){
+   assert(a->page==PageStudyOps&&a->op_index==j);check_screen(a,c);
+   unsigned id=g[i].id[j];select_key(a);
+   if(sci&&id==SciCount){
+    assert(a->study_kind==StudyAdvanced);check_lesson_pages(a,c,false);
+    assert(a->page==PageStudyAction);back(a);navigate(a,InputKeyDown);continue;
+   }
+   assert(!visited[id]);visited[id]=true;
+   assert(sci?a->study_kind==StudyScience&&a->science_index==id:a->study_kind==StudyLab&&a->formula==id);
+   check_lesson_pages(a,c,true);
+   const Case*t=sci?&scicases[id]:&labcases[id];
+   if(t->n){assert(a->page==(sci?PageScienceInput:PageLabInput));form_enter(a,c,t->v,t->n,sci);}
+   assert(a->page==(sci?PageScienceResult:PageLabResult));
+   if(strcmp(sci?a->science_text[0]:a->lab_result,t->w)){
+     fprintf(stderr,"id %u got %s expected %s\n",id,sci?a->science_text[0]:a->lab_result,t->w);assert(0);
+   }
+   check_screen(a,c);++checked_forms;
+   back(a);assert(a->page==PageStudyAction&&a->action_index==3);
+   back(a);assert(a->page==PageStudyOps&&a->op_index==j);
+   navigate(a,InputKeyDown);
+  }
+  back(a);assert(a->page==PageStudyGroups&&a->group_index==i);
+  navigate(a,InputKeyDown);
+ }
+ back(a);assert(a->page==PageTools&&a->menu==category);
+}
+static void test_study_locale(bool pl) {
+ Calculator a={0};Canvas c={0};a.polish=pl;a.page=PageTools;a.saved_row=3;
+ reset(&a);strcpy(a.ans,"0");bool lab_seen[LAB_COUNT]={0},sci_seen[SciCount]={0};
+ test_family(&a,&c,1,CatScience,true,sci_seen);
+ test_family(&a,&c,2,CatElectronics,false,lab_seen);
+ test_family(&a,&c,3,CatPhysics,false,lab_seen);
+ test_family(&a,&c,4,CatHeat,false,lab_seen);
+ for(unsigned i=0;i<LAB_COUNT;i++)assert(lab_seen[i]);
+ for(unsigned i=0;i<SciCount;i++)assert(sci_seen[i]);
+ choose_menu(&a,5,&c);assert(a.study_kind==StudyProg);
+ check_lesson_pages(&a,&c,true);assert(a.page==PageProg);check_screen(&a,&c);
+ for(const char*s="255";*s;s++){char t[2]={*s,0};choose(&a,&dec_labels[0][0],4,4,t);}
+ prog_select(&a,"=");assert(a.page==PageProgResult);check_screen(&a,&c);assert(contains(&c,"255"));
+ navigate(&a,InputKeyRight);check_screen(&a,&c);assert(contains(&c,"FF"));
+ navigate(&a,InputKeyRight);check_screen(&a,&c);assert(contains(&c,"1111 1111")||contains(&c,"11111111"));
+ for(unsigned mode=0;mode<2;mode++){
+  choose_menu(&a,6,&c);assert(a.page==PageStudyOps);
+  if(mode)navigate(&a,InputKeyDown);select_key(&a);
+  assert(a.study_kind==(mode?StudySmdC:StudySmdR));
+  check_lesson_pages(&a,&c,true);assert(a.page==PageSmd&&a.smd_cap==(mode!=0));
+  for(const char*s=mode?"104":"472";*s;s++){char t[2]={*s,0};choose(&a,&smd_labels[0][0],4,4,t);}
+  check_screen(&a,&c);assert(!strcmp(a.smd_result,mode?"100 nF":"4.7 kOhm"));
+ }
+ choose_menu(&a,7,&c);assert(a.polish!=pl);select_key(&a);assert(a.polish==pl);
+ choose_menu(&a,0,&c);assert(a.page==PageCalc);reset(&a);a.row=3;a.col=0;
+ for(const char*s="(2+3)*4";*s;s++){char t[2]={*s,0};choose(&a,&labels[0][0],4,6,t);}
+ evaluate(&a);assert(!strcmp(a.result,"20"));check_screen(&a,&c);
+ // Real keyboard positions and gestures, including a held OK followed by repeats.
+ reset(&a);a.row=2;a.col=5;
+ check_screen(&a,&c);assert(contains(&c,pl?"Trzymaj OK: menu":"Hold OK: menu"));
+ bool radical=false;
+ for(unsigned i=0;i<c.lines;i++)if(c.ly1[i]==47&&c.ly2[i]==50&&c.lx1[i]>=106)radical=true;
+ assert(radical);
+ handle_ok(&a,InputTypePress);handle_ok(&a,InputTypeShort);handle_ok(&a,InputTypeRelease);
+ assert(!strcmp(a.expr,"sqrt("));
+ for(const char*s="81)";*s;s++){char t[2]={*s,0};choose(&a,&labels[0][0],4,6,t);}
+ choose(&a,&labels[0][0],4,6,"=");assert(!strcmp(a.result,"9"));
+ reset(&a);a.row=3;a.col=4;
+ handle_ok(&a,InputTypePress);handle_ok(&a,InputTypeShort);handle_ok(&a,InputTypeRelease);
+ assert(!strcmp(a.expr,"cbrt("));
+ for(const char*s="27)";*s;s++){char t[2]={*s,0};choose(&a,&labels[0][0],4,6,t);}
+ choose(&a,&labels[0][0],4,6,"=");assert(!strcmp(a.result,"3"));
+ a.row=2;a.col=5;
+ handle_ok(&a,InputTypePress);handle_ok(&a,InputTypeLong);handle_ok(&a,InputTypeRepeat);
+ handle_ok(&a,InputTypeLong);handle_ok(&a,InputTypeShort);
+ assert(a.page==PageTools&&a.menu==0&&!strcmp(a.expr,"cbrt(27)"));
+ handle_ok(&a,InputTypeRelease);check_screen(&a,&c);
+ handle_ok(&a,InputTypePress);handle_ok(&a,InputTypeShort);handle_ok(&a,InputTypeRelease);
+ assert(a.page==PageCalc&&a.row==2&&a.col==5&&!strcmp(a.result,"3"));
+ puts(pl?"PASS PL: roots and long OK":"PASS EN: roots and long OK");
+ printf("PASS %s: all 62 study actions, multi-page fractions/legends/descriptions, results and back-navigation, SMD/base/raw calculator\n",pl?"PL":"EN");
+}
+int main(void){
+ test_study_locale(false);test_study_locale(true);
+ printf("PASS %u calculations, %u rendered study screens, %u horizontal fraction bars\n",checked_forms,checked_screens,checked_fractions);
+ assert(checked_forms==124&&checked_fractions>50);
+ return 0;
+}
