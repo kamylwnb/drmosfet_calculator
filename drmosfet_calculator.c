@@ -43,10 +43,10 @@ typedef struct {
     bool smd_cap;
     bool physics, thermal;
     unsigned form_units[3], lab_freq_unit;
-    char form_text[3][CALC_EXPR_CAP];
+    char form_text[4][CALC_EXPR_CAP];
     char lab_received[CALC_OUT_CAP], lab_shift[CALC_OUT_CAP];
     bool polish;
-    double values[3];
+    double values[4];
     char scratch[CALC_EXPR_CAP], lab_result[CALC_OUT_CAP], prog[BASE_CAP];
     const char *status;
     uint64_t prog_value;
@@ -106,9 +106,9 @@ static const char *const lab_labels[4][5] = {
     {"1", "2", "3", "-", "("},
     {"0", ".", "=", "+", ")"},
 };
-static const char *const tools_labels[8] = {"Calculator", "Scientific", "Electronics",
+static const char *const tools_labels[8] = {"Calculator", "Mathematics", "Electronics",
     "Physics & waves", "Heat", "Programmer", "SMD R/C", "Language: EN"};
-static const char *const tools_pl[8] = {"Kalkulator", "Naukowy", "Elektronika",
+static const char *const tools_pl[8] = {"Kalkulator", "Matematyka", "Elektronika",
     "Fizyka i fale", "Cieplo", "Programista", "Kody SMD R/C", "Jezyk: PL"};
 static const char *const lab_title_pl[LAB_COUNT] = {
     "Ohm: U = R*I",       "Ohm: I = U/R",        "Ohm: R = U/I",        "Moc P = U*I",
@@ -229,11 +229,11 @@ static void save_language(bool pl) {
 }
 typedef struct {
     const char *title;
-    const char *field[3];
+    const char *field[4];
     unsigned n;
 } ScienceForm;
 static const ScienceForm science_forms[SciCount] = {
-    {"Quadratic: D, x1, x2", {"a (x^2)", "b (x)", "c (constant)"}, 3},
+    {"Real roots", {"a (x^2)", "b (x)", "c (constant)"}, 3},
     {"Cardano: x^3+px+q", {"p (x)", "q (constant)", 0}, 2},
     {"Common denom (LCM)", {"Denominator 1", "Denominator 2", 0}, 2},
     {"Factorial n!", {"n (0..69)", 0, 0}, 1},
@@ -250,8 +250,12 @@ static const ScienceForm science_forms[SciCount] = {
     {"Reciprocal 1/x", {"x", 0, 0}, 1},
     {"Constant pi", {0, 0, 0}, 0},
     {"Constant e", {0, 0, 0}, 0},
+    {"Discriminant (Delta)", {"a (x^2)", "b (x)", "c (constant)"}, 3},
+    {"Vertex (p,q)", {"a (x^2)", "b (x)", "c (constant)"}, 3},
+    {"Axis of symmetry", {"a (x^2)", "b (x)"}, 2},
+    {"Function value f(x)", {"a (x^2)", "b (x)", "c (constant)", "x (argument)"}, 4},
 };
-static const char *const science_title_pl[SciCount] = {"Rownanie kwadratowe",
+static const char *const science_title_pl[SciCount] = {"Miejsca zerowe",
                                                        "Cardano: x^3+px+q",
                                                        "Wspolny mianownik",
                                                        "Silnia n!",
@@ -267,8 +271,12 @@ static const char *const science_title_pl[SciCount] = {"Rownanie kwadratowe",
                                                        "Procent x / 100",
                                                        "Odwrotnosc 1/x",
                                                        "Stala pi",
-                                                       "Stala e"};
-static const char *const science_fields_pl[SciCount][3] = {
+                                                       "Stala e",
+                                                       "Delta (wyroznik)",
+                                                       "Wierzcholek (p,q)",
+                                                       "Os symetrii",
+                                                       "Wartosc f(x)"};
+static const char *const science_fields_pl[SciCount][4] = {
     {"a (x^2)", "b (x)", "c (stala)"},
     {"p (x)", "q (stala)", 0},
     {"Mianownik 1", "Mianownik 2", 0},
@@ -286,6 +294,10 @@ static const char *const science_fields_pl[SciCount][3] = {
     {"x", 0, 0},
     {0, 0, 0},
     {0, 0, 0},
+    {"a (x^2)", "b (x)", "c (stala)"},
+    {"a (x^2)", "b (x)", "c (stala)"},
+    {"a (x^2)", "b (x)"},
+    {"a (x^2)", "b (x)", "c (stala)", "x (argument)"},
 };
 static const char *local_key(Calculator *app, const char *key) {
     if (!app->polish)
@@ -533,7 +545,7 @@ static const StudyGroup *study_groups(StudyCategory category, unsigned *n) {
 }
 static const char *study_category_title(Calculator *app) {
     switch (app->study_category) {
-    case CatScience: return tr(app, "SCIENCE", "NAUKOWY");
+    case CatScience: return tr(app, "MATHEMATICS", "MATEMATYKA");
     case CatElectronics: return tr(app, "ELECTRONICS", "ELEKTRONIKA");
     case CatPhysics: return tr(app, "PHYSICS", "FIZYKA");
     case CatHeat: return tr(app, "HEAT", "CIEPLO");
@@ -794,8 +806,10 @@ static void draw(Canvas *c, void *ctx) {
                                     : science_forms[app->science_index].title);
         canvas_draw_line(c, 0, 11, 127, 11);
         if (app->status) {
-            canvas_set_font(c, FontPrimary);
-            result_center(c, local_status(app, app->status), 32);
+            canvas_set_font(c, FontSecondary);
+            result_center(c, local_status(app, app->status), 30);
+            if (app->values[0] == 0 && (app->science_index == SciQuadratic || app->science_index >= SciQuadraticDelta))
+                result_center(c, tr(app,"Not quadratic","To nie jest kwadratowa"), 44);
         } else if (app->science_index == SciLcm) {
             canvas_set_font(c, FontSecondary);
             canvas_draw_str(c, 2, 22, tr(app, "LCM:", "NWW:"));
@@ -822,11 +836,27 @@ static void draw(Canvas *c, void *ctx) {
                 canvas_draw_str(c, 2, y, names[i]);
                 right_text(c, 126, y, app->science_text[i], 85);
             }
+        } else if (app->science_index == SciQuadraticVertex) {
+            canvas_set_font(c, FontSecondary);
+            canvas_draw_str(c, 2, 22, "p (x):");
+            right_text(c, 126, 22, app->science_text[0], 91);
+            canvas_draw_str(c, 2, 34, "q (y):");
+            right_text(c, 126, 34, app->science_text[1], 91);
+            result_center(c, app->values[0] > 0 ? tr(app,"Minimum","Minimum") : tr(app,"Maximum","Maksimum"),46);
+        } else if (app->science_index == SciQuadraticAxis) {
+            canvas_set_font(c, FontSecondary);
+            canvas_draw_str(c, 2, 32, "x =");
+            right_text(c, 126, 32, app->science_text[0], 96);
+            result_center(c, tr(app,"Axis of symmetry","Os symetrii"),46);
         } else if (app->science_index == SciQuadratic) {
             canvas_set_font(c, FontSecondary);
             canvas_draw_str(c, 2, 22, "Delta:");
             right_text(c, 126, 22, app->science_text[0], 85);
-            if (app->science_result.count == 3) {
+            if (app->science_result.value[0] == 0) {
+                canvas_draw_str(c,2,34,"x0:");
+                right_text(c,126,34,app->science_text[1],99);
+                result_center(c,tr(app,"Double root","Pierw. podwojny"),46);
+            } else if (app->science_result.count == 3) {
                 canvas_draw_str(c, 2, 34, "x1:");
                 right_text(c, 126, 34, app->science_text[1], 99);
                 canvas_draw_str(c, 2, 46, "x2:");
@@ -1023,7 +1053,7 @@ static void open_tools(Calculator *app) {
 static void science_finish(Calculator *app) {
     CalcStatus s = calc_science((ScienceKind)app->science_index, app->values, &app->science_result);
     app->status = s == CalcOk ? 0 : calc_error(s);
-    if (s == CalcDomain && app->science_index == SciQuadratic && app->values[0] == 0)
+    if (s == CalcDomain && (app->science_index == SciQuadratic || app->science_index >= SciQuadraticDelta) && app->values[0] == 0)
         app->status = "a must not be 0";
     if (s == CalcOk) {
         for (unsigned i = 0; i < app->science_result.count; i++) {

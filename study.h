@@ -71,6 +71,10 @@ static const StudyLesson study_science[SciCount] = {
     {{{"y","1","x"}}, 1, {"x: nonzero number\ny: reciprocal","x: liczba niezerowa\ny: odwrotnosc"}, {"Inverse of multiply.\n1/4=0.25.","Przeciwne do mnozenia.\n1/4=0.25."}},
     {{{"pi","3.14159265...",0},{"O","2*pi*r",0}}, 2, {"pi:\ncircumference/diameter\n, unitless\nO: circumference\nr: radius","pi: obwod/srednica,\nbez jednostki\nO: obwod kola\nr: promien"}, {"Use for circle\ncircumference in the\nsame length units.\npi=3.14159265...","Do obwodu kola w tej\nsamej jednostce\ndlugosci.\npi=3.14159265..."}},
     {{{"e","2.71828183...",0}}, 1, {"Base of natural\nlogarithm, unitless.","Podstawa log.\nnaturalnego, bez\njednostki."}, {"Exponential change.\nln(e)=1.","Zmiana wykladnicza.\nln(e)=1."}},
+    {{{"f(x)","a*x^2+b*x+c",0},{"D","b^2-4*a*c",0}},2,{"a,b,c: coefficients\nD: discriminant\na != 0","a,b,c: wspolczynniki\nD: delta (wyroznik)\na != 0"},{"D>0: 2 real roots.\nD=0: 1 double root.\nD<0: no real roots.\n1,-5,6: D=25-24=1.","D>0: 2 miejsca zer.\nD=0: 1 podwojne.\nD<0: brak rzeczyw.\n1,-5,6: D=25-24=1."}},
+    {{{"p","-b","2*a"},{"q","-D","4*a"},{"D","b^2-4*a*c",0}},3,{"a,b,c: coefficients\np: vertex x\nq: vertex y\nD: discriminant\na != 0","a,b,c: wspolczynniki\np: x wierzcholka\nq: y wierzcholka\nD: delta\na != 0"},{"a>0: minimum.\na<0: maximum.\n1,-4,3: D=4;\np=2, q=-1.","a>0: minimum.\na<0: maksimum.\n1,-4,3: D=4;\np=2, q=-1."}},
+    {{{"x","-b","2*a"}},1,{"a,b: coefficients\nx: symmetry line\na != 0","a,b: wspolczynniki\nx: os symetrii\na != 0"},{"Vertical line through\nvertex x.\n1,-4: x=2.","Pionowa prosta przez\nwierzcholek.\n1,-4: x=2."}},
+    {{{"f(x)","a*x^2+b*x+c",0}},1,{"a,b,c: coefficients\nx: chosen argument\nf(x): function value\na != 0","a,b,c: wspolczynniki\nx: argument\nf(x): wartosc funkcji\na != 0"},{"Choose any real x.\n1,-4,3; x=2.\nf(2)=4-8+3=-1.","Wybierz rzeczywiste x.\n1,-4,3; x=2.\nf(2)=4-8+3=-1."}},
 };
 static const StudyLesson study_generic[4] = {
     {{{"N","sum(digit*base^pos)",0}}, 1, {"N: number, unsigned\n64-bit\nbase: 2,10,16\n\npos: position from\nright\nDEC: digits 0..9\nBIN: digits 0..1\nHEX: digits 0..9,A..F","N: liczba bez znaku\n64-bit\nbase: podstawa 2,10,16\npos: pozycja od prawej\nDEC: 0..9\nBIN: 0..1\nHEX: 0..9,A..F"}, {"Convert numbers\nbetween bases. 255 DEC\n= FF HEX = 11111111\nBIN.","Konwertuj miedzy\npodstawami. 255 DEC =\nFF HEX = 11111111 BIN."}},
@@ -79,12 +83,13 @@ static const StudyLesson study_generic[4] = {
     {{{"","(2+3)*4 = 20",0},{"x","sqrt(9)",0}}, 2, {"^: power; sqrt: root\ncbrt: cube root\n!: factorial\nln/log: logarithms\nsin/cos/tan: degrees\nAns: last result","^: potega; sqrt:\npierw.\ncbrt: pierw. 3 stopnia\n!: silnia\nln/log: logarytmy\nsin/cos/tan: stopnie\nAns: ostatni wynik"}, {"Expression calculator\n+ - * /: arithmetic\n^: power; x^2: square\n\nsqrt(x), cbrt(x):\nroots\n!: factorial; %: /100\nsin/cos/tan: degrees\nln/log: natural/base10\nAns: last result\n( ) override\nprecedence.\nD(a,b,c), X1/X2:\nquadratic.","Kalkulator wyrazen\n+ - * /: dzialania\n^: potega; x^2:\nkwadrat\nsqrt(x), cbrt(x):\npierw.\n!: silnia; %: /100\nsin/cos/tan: stopnie\nln/log:\nnaturalny/dzies.\nAns: ostatni wynik\n( ) zmienia kolejnosc.\nD(a,b,c), X1/X2: rown.\nkwadr."}},
 };
 static const StudyGroup groups_science[] = {
-    {{"Equations","Rownania"}, 2, {0,1}},
+    {{"Quadratic function","Funkcja kwadratowa"}, 5, {SciQuadraticDelta,SciQuadratic,SciQuadraticVertex,SciQuadraticAxis,SciQuadraticValue}},
+    {{"Cubic equation","Rownanie szescienne"}, 1, {SciCardano}},
     {{"Fractions & factorial","Ulamki, silnia"}, 2, {2,3}},
     {{"Powers & roots","Potegi, pierwiastki"}, 6, {4,5,6,12,13,14}},
     {{"Trigonometry","Trygonometria"}, 3, {7,8,9}},
     {{"Logs & constants","Log i stale"}, 4, {10,11,15,16}},
-    {{"Expressions","Wyrazenia"}, 1, {17}},
+    {{"Expressions","Wyrazenia"}, 1, {SciCount}},
 };
 static const StudyGroup groups_electronics[] = {
     {{"Ohm & power","Ohm i moc"}, 6, {0,1,2,3,11,12}},

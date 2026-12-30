@@ -23,7 +23,7 @@ static void form_enter(Calculator*a,Canvas*c,const char*const v[],unsigned n,boo
  }
  render(a,c);assert(a->status==0);
 }
-typedef struct {unsigned n;const char*v[3];const char*w;} Case;
+typedef struct {unsigned n;const char*v[4];const char*w;} Case;
 static const Case labcases[LAB_COUNT]={
  {2,{"1000","5"},"5"},{2,{"5","1000"},"5"},{2,{"5","10"},"500"},
  {2,{"12","500"},"6"},{3,{"12","1000","2000"},"8"},{3,{"5","2","15"},"200"},
@@ -46,7 +46,8 @@ static const Case scicases[SciCount]={
  {3,{"1","-5","6"},"1"},{2,{"24","-56"},"1296"},{2,{"6","8"},"24"},{1,{"5"},"120"},
  {2,{"2","8"},"256"},{1,{"144"},"12"},{1,{"-8"},"-2"},{1,{"30"},"0.5"},
  {1,{"60"},"0.5"},{1,{"45"},"1"},{1,{"1"},"0"},{1,{"1000"},"3"},
- {1,{"-5"},"5"},{1,{"25"},"0.25"},{1,{"4"},"0.25"},{0,{0},"3.14159265"},{0,{0},"2.71828183"}
+ {1,{"-5"},"5"},{1,{"25"},"0.25"},{1,{"4"},"0.25"},{0,{0},"3.14159265"},{0,{0},"2.71828183"},
+ {3,{"1","-5","6"},"1"},{3,{"1","-4","3"},"2"},{2,{"1","-4"},"2"},{4,{"1","-4","3","2"},"-1"}
 };
 
 static unsigned checked_forms, checked_screens, checked_fractions;
@@ -191,11 +192,11 @@ static void test_study_locale(bool pl) {
  handle_ok(&a,InputTypePress);handle_ok(&a,InputTypeShort);handle_ok(&a,InputTypeRelease);
  assert(a.page==PageCalc&&a.row==2&&a.col==5&&!strcmp(a.result,"3"));
  puts(pl?"PASS PL: roots and long OK":"PASS EN: roots and long OK");
- printf("PASS %s: all 62 study actions, scrolling combined formulas/legends and contextual examples, results and back-navigation, SMD/base/raw calculator\n",pl?"PL":"EN");
+ printf("PASS %s: all 66 study actions, scrolling combined formulas/legends and contextual examples, results and back-navigation, SMD/base/raw calculator\n",pl?"PL":"EN");
 }
 int main(void){
  test_study_locale(false);test_study_locale(true);
  printf("PASS %u calculations, %u rendered study screens, %u horizontal fraction bars\n",checked_forms,checked_screens,checked_fractions);
- assert(checked_forms==124&&checked_fractions>50);
+ assert(checked_forms==132&&checked_fractions>50);
  return 0;
 }

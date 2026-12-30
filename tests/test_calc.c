@@ -193,6 +193,16 @@ int main(void) {
     assert(smd_decode("R2R", &sv) == CalcSyntax);
     assert(smd_decode("12345", &sv) == CalcSyntax);
     sci(SciQuadratic, 1, -5, 6, 3, "1", "3", "2");
+    sci(SciQuadraticDelta, 1, -5, 6, 1, "1", 0, 0);
+    sci(SciQuadraticDelta, 1, 0, 1, 1, "-4", 0, 0);
+    sci(SciQuadraticDelta, 1, 2, 1, 1, "0", 0, 0);
+    sci(SciQuadraticVertex, 1, -4, 3, 2, "2", "-1", 0);
+    sci(SciQuadraticVertex, -1, 4, -3, 2, "2", "1", 0);
+    sci(SciQuadraticAxis, 1, -4, 0, 1, "2", 0, 0);
+    double qargs[4] = {1,-4,3,2}; ScienceResult qr;
+    assert(calc_science(SciQuadraticValue,qargs,&qr)==CalcOk && qr.count==1 && qr.value[0]==-1);
+    qargs[3]=-2; assert(calc_science(SciQuadraticValue,qargs,&qr)==CalcOk && qr.value[0]==15);
+    qargs[0]=0; for(ScienceKind k=SciQuadraticDelta;k<SciCount;k++) assert(calc_science(k,qargs,&qr)==CalcDomain);
     sci(SciQuadratic, 1, 0, 1, 1, "-4", 0, 0);
     sci(SciQuadratic, 1, 2, 1, 3, "0", "-1", "-1");
     sci(SciQuadratic, 1, 100000000, 1, 3, "1e+16", "-1e-8", "-100000000");

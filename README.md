@@ -12,7 +12,8 @@ This repository contains the calculator source and build instructions. Build fro
 ## Features
 
 - Scientific expressions with parentheses, powers, roots, trigonometry and factorials.
-- Quadratic equations, Cardano (x^3 + px + q = 0), cube roots of signed numbers, and least common multiples.
+- Mathematics > Quadratic function: discriminant, real zeros, vertex, symmetry axis and value f(x), each with formula, legend and worked example.
+- Cardano (x^3 + px + q = 0), cube roots of signed numbers, and least common multiples.
 - Cardano shows Delta, A, B and the real root when Delta > 0; repeated or three real roots otherwise.
 - 28 electronics formulas: Ohm's law, power, LED resistors, dividers, RC, LC, PWM and more.
 - Physics and waves: sound Doppler (moving source, stationary listener), one-way radio Doppler shift, free-space wavelength, ideal quarter-/half-wave antennas and dry-air sound speed.
@@ -23,6 +24,16 @@ This repository contains the calculator source and build instructions. Build fro
 ## Study menu
 
 See [Study menu](docs/study-design.md) for the category tree, scrolling mathematical formulas and legends, practical examples and guided calculation.
+
+## Quadratic function
+
+![Quadratic function menu](screenshots/quadratic-menu-30.png)
+
+![Vertex formula and fraction bars](screenshots/quadratic-vertex-formula-30.png)
+
+Hold OK > Mathematics (Matematyka) > Quadratic function (Funkcja kwadratowa). Choose Delta, Real roots, Vertex, Axis of symmetry, or Function value f(x). Enter coefficients a, b, c (and x for f(x); only a and b for the axis). For a=0 the calculator reports that the function is not quadratic. Delta<0 has no real zeros; Delta=0 shows the double root only. The vertex reports p, q and minimum/maximum.
+
+See [Mathematics roadmap](docs/math-roadmap.md) for future topics and measured RAM targets.
 
 ## Controls
 

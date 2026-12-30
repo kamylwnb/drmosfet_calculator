@@ -64,6 +64,10 @@ static const char *const study_science_use[][2] = {
     {"4 s period -> 1/4 = 0.25 Hz.","Okres 4 s: 1/4 = 0.25 Hz."},
     {"Circle radius 10 mm: circumference 62.83 mm.","Kolo r=10 mm: obwod 62.83 mm."},
     {"RC after one time constant: e^-1 = 0.3679.","Po czasie RC e^-1 = 0.3679."},
+    {"Check if a parabola crosses the x axis.","Sprawdz, czy parabola przecina os x."},
+    {"Find the extreme of a quadratic model.","Znajdz ekstremum modelu kwadratowego."},
+    {"Find the symmetry line of a parabola.","Znajdz os symetrii paraboli."},
+    {"Evaluate a quadratic calibration model at x.","Oblicz model kalibracji kwadratowej dla x."},
 };
 static const char *const study_generic_use[][2] = {
     {"Byte: 255 = FF = 11111111.","Bajt: 255 = FF = 11111111."},

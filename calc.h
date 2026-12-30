@@ -25,10 +25,14 @@ typedef enum {
     SciReciprocal,
     SciPi,
     SciE,
+    SciQuadraticDelta,
+    SciQuadraticVertex,
+    SciQuadraticAxis,
+    SciQuadraticValue,
     SciCount
 } ScienceKind;
 typedef struct {
     double value[4];
     unsigned count;
 } ScienceResult;
-CalcStatus calc_science(ScienceKind kind, const double args[3], ScienceResult *result);
+CalcStatus calc_science(ScienceKind kind, const double *args, ScienceResult *result);
