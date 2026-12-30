@@ -1,3 +1,9 @@
+v2.9:
+
+- Unified scrollable formula and symbol legend with graphical fractions.
+- Visible scrollbars on long menus and documents; Up/Down scroll a line, Left/Right scroll a viewport.
+- Practical use and worked examples for every dedicated operation, in English and Polish.
+
 v2.8:
 
 - Dedicated study menus for each calculation: formula, legend and units, worked description, then calculation.

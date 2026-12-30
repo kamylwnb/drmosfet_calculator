@@ -1,6 +1,7 @@
 #include "calc.h"
 #include "lab.h"
 #include "study.h"
+#include "study_uses.h"
 #include <furi.h>
 #include <gui/gui.h>
 #include <input/input.h>
@@ -565,19 +566,6 @@ static const char *study_title(Calculator *app) {
     if (app->study_kind == StudySmdC) return tr(app, "SMD capacitor", "Kondensator SMD");
     return tr(app, "Expressions", "Wyrazenia");
 }
-static unsigned study_text_rows(const char *text) {
-    unsigned n = 1;
-    for (; *text; ++text) if (*text == '\n') ++n;
-    return n;
-}
-static const char *study_text(Calculator *app) {
-    const StudyLesson *l = study_lesson(app);
-    return app->page == PageStudyLegend ? l->legend[app->polish] : l->description[app->polish];
-}
-static unsigned study_pages(Calculator *app) {
-    if (app->page == PageStudyFormula) return study_lesson(app)->n;
-    return (study_text_rows(study_text(app)) + 3) / 4;
-}
 static void study_page_start(Calculator *app, Page page) {
     app->page = page;
     app->study_page = 0;
@@ -621,17 +609,27 @@ static void study_footer(Canvas *c, const char *s) {
     canvas_draw_line(c, 0, 53, 127, 53);
     result_center(c, s, 61);
 }
+#define STUDY_VISIBLE 4u
+#define STUDY_WIDTH 122u
+#define STUDY_TEXT_CHARS 21u
 static unsigned study_first(unsigned selected, unsigned count) {
-    // At most four rows, keeping the footer and title separate.
-    return selected >= 4 ? (selected < count ? selected - 3 : 0) : 0;
+    return selected >= STUDY_VISIBLE ? (selected < count ? selected - 3 : 0) : 0;
+}
+static void study_scrollbar(Canvas *c,unsigned first,unsigned total){
+    if(total<=STUDY_VISIBLE)return;
+    unsigned h=40*STUDY_VISIBLE/total;if(h<4)h=4;
+    unsigned y=12+(40-h)*first/(total-STUDY_VISIBLE);
+    canvas_set_color(c,ColorBlack);
+    canvas_draw_line(c,127,12,127,51);
+    canvas_draw_box(c,124,y,3,h);
 }
 static void draw_study_menu(Canvas *c, Calculator *app) {
     unsigned sel, count, first, n;
     const StudyGroup *groups = study_groups(app->study_category, &n);
     const StudyGroup *g = &groups[app->group_index < n ? app->group_index : 0];
     const char *title;
-    const char *const action_en[] = {"Formula", "Legend / units", "Description / example", "Calculate"};
-    const char *const action_pl[] = {"Wzor", "Legenda / jednostki", "Opis / przyklad", "Oblicz"};
+    const char *const action_en[] = {"Formula + legend", "Description / example", "Calculate"};
+    const char *const action_pl[] = {"Wzor i legenda", "Opis / przyklad", "Oblicz"};
     if (app->page == PageTools) {
         title = "DR.MOSFET";
         sel = app->menu; count = 8;
@@ -640,7 +638,7 @@ static void draw_study_menu(Canvas *c, Calculator *app) {
     } else if (app->page == PageStudyOps) {
         title = g->title[app->polish]; sel = app->op_index; count = g->n;
     } else {
-        title = study_title(app); sel = app->action_index; count = 4;
+        title = study_title(app); sel = app->action_index; count = 3;
     }
     study_header(c, title, sel, count);
     first = study_first(sel, count);
@@ -653,71 +651,101 @@ static void draw_study_menu(Canvas *c, Calculator *app) {
             (app->polish ? action_pl[ix] : action_en[ix]);
         unsigned y = 12 + i*10;
         bool selected = ix == sel;
-        if (selected) canvas_draw_box(c, 0, y, 128, 10);
+        if (selected) canvas_draw_box(c, 0, y, count>4?123:128, 10);
         canvas_set_color(c, selected ? ColorWhite : ColorBlack);
-        study_bounded(c, 3, y+8, label, 122);
+        study_bounded(c, 3, y+8, label, count>4?118:122);
         canvas_set_color(c, ColorBlack);
     }
+    study_scrollbar(c,first,count);
     study_footer(c, tr(app, "OK select | Back", "OK wybierz | Wroc"));
 }
-static void draw_study_formula(Canvas *c, Calculator *app) {
-    const StudyLesson *l = study_lesson(app);
-    const StudyEquation *e = &l->eq[app->study_page];
-    study_header(c, tr(app,"FORMULA","WZOR"),app->study_page,l->n);
-    canvas_set_font(c, FontSecondary);
-    char left[24];
-    snprintf(left,sizeof left,"%s%s",e->lhs,e->lhs[0]?" = ":"");
-    if (e->den) {
-        unsigned nw = canvas_string_width(c,e->num), dw = canvas_string_width(c,e->den);
-        unsigned frac = (nw>dw?nw:dw)+4, lw=canvas_string_width(c,left), total=lw+frac;
-        if (total <= 126) {
-            unsigned start=(128-total)/2, mid=start+lw+frac/2;
-            canvas_draw_str(c,start,34,left);
-            canvas_draw_str_aligned(c,mid,24,AlignCenter,AlignCenter,e->num);
-            canvas_draw_line(c,start+lw,31,start+lw+frac-1,31);
-            canvas_draw_str_aligned(c,mid,40,AlignCenter,AlignCenter,e->den);
-        } else {
-            // Long expression: separate lhs from centered numerator/denominator.
-            canvas_draw_str(c,2,18,left);
-            canvas_draw_str_aligned(c,64,25,AlignCenter,AlignCenter,e->num);
-            canvas_draw_line(c,(128-frac)/2,32,(128+frac)/2-1,32);
-            canvas_draw_str_aligned(c,64,42,AlignCenter,AlignCenter,e->den);
-        }
-    } else {
-        char eq[64];
-        snprintf(eq,sizeof eq,"%s%s",left,e->num);
-        if(canvas_string_width(c,eq)<=124) result_center(c,eq,34);
-        else {
-            result_center(c,left,24);
-            result_center(c,e->num,40);
-        }
+// One scrollable document for formula and legend, one for examples.
+typedef struct { Canvas *c; unsigned row, top; } StudyDocument;
+static bool doc_visible(const StudyDocument*d,unsigned row){return d->c&&row>=d->top&&row<d->top+STUDY_VISIBLE;}
+static unsigned doc_y(const StudyDocument*d,unsigned row){return 12+10*(row-d->top);}
+static void doc_line(StudyDocument*d,const char*line,bool center){
+    if(doc_visible(d,d->row)){
+        unsigned w=canvas_string_width(d->c,line);
+        if(center&&w<=STUDY_WIDTH)canvas_draw_str(d->c,(STUDY_WIDTH-w)/2,doc_y(d,d->row)+8,line);
+        else study_bounded(d->c,2,doc_y(d,d->row)+8,line,STUDY_WIDTH-2);
     }
-    study_footer(c, app->study_page+1<l->n ? tr(app,"OK next | Back","OK dalej | Wroc") :
-                                               tr(app,"OK legend | Back","OK legenda | Wroc"));
+    ++d->row;
 }
-static void draw_study_text(Canvas *c, Calculator *app) {
-    unsigned count = study_pages(app);
-    study_header(c, app->page == PageStudyLegend ? tr(app,"LEGEND","LEGENDA") :
-                                                  tr(app,"DESCRIPTION","OPIS / PRZYKLAD"),
-                 app->study_page,count);
-    const char *p=study_text(app);
-    for(unsigned i=0; *p && i<app->study_page*4; ++i) {
-        const char *next=strchr(p,'\n');
-        p=next?next+1:p+strlen(p);
+static void doc_text(StudyDocument*d,const char*p){
+    while(*p){
+        const char*end=strchr(p,'\n');
+        size_t remain=end?(size_t)(end-p):strlen(p);
+        if(!remain){doc_line(d,"",false);p=end+1;continue;}
+        while(remain){
+            size_t n=remain>STUDY_TEXT_CHARS?STUDY_TEXT_CHARS:remain;
+            if(n<remain){size_t k=n;while(k>0&&p[k]!=' ')--k;if(k>0)n=k;}
+            char line[STUDY_TEXT_CHARS+1];
+            memcpy(line,p,n);line[n]=0;doc_line(d,line,false);
+            p+=n;remain-=n;while(remain&&*p==' '){++p;--remain;}
+        }
+        if(end)p=end+1;
     }
-    for(unsigned i=0; *p && i<4; ++i) {
-        char line[24];
-        const char *next=strchr(p,'\n');
-        unsigned len=next?(unsigned)(next-p):(unsigned)strlen(p);
-        if(len>=sizeof line)len=sizeof line-1;
-        memcpy(line,p,len);line[len]=0;
-        study_bounded(c,2,20+i*10,line,124);
-        p=next?next+1:p+strlen(p);
+}
+static const char*study_use(const Calculator*a){
+    unsigned k=a->polish;
+    switch(a->study_kind){
+    case StudyLab:return study_lab_use[a->formula][k];
+    case StudyScience:return study_science_use[a->science_index][k];
+    case StudyProg:return study_generic_use[0][k];
+    case StudySmdR:return study_generic_use[1][k];
+    case StudySmdC:return study_generic_use[2][k];
+    default:return study_generic_use[3][k];
     }
-    const char *footer = app->study_page+1<count ? tr(app,"OK next | Back","OK dalej | Wroc") :
-        app->page==PageStudyLegend ? tr(app,"OK description","OK opis | Wroc") :
-        tr(app,"OK calculate","OK oblicz | Wroc");
-    study_footer(c,footer);
+}
+static void doc_equation(StudyDocument*d,const StudyEquation*e){
+    char left[24],eq[64];snprintf(left,sizeof left,"%s%s",e->lhs,e->lhs[0]?" = ":"");
+    if(!e->den){
+        snprintf(eq,sizeof eq,"%s%s",left,e->num);
+        if(strlen(eq)<=23)doc_line(d,eq,true);
+        else{doc_line(d,left,false);doc_text(d,e->num);}
+        return;
+    }
+    unsigned longest=strlen(e->num)>strlen(e->den)?strlen(e->num):strlen(e->den);
+    if(strlen(left)+longest+1>23){doc_line(d,left,false);left[0]=0;}
+    unsigned first=d->row;
+    if(d->c&&(doc_visible(d,first)||doc_visible(d,first+1))){
+        Canvas*c=d->c;
+        unsigned nw=canvas_string_width(c,e->num),dw=canvas_string_width(c,e->den);
+        unsigned frac=(nw>dw?nw:dw)+4,lw=canvas_string_width(c,left),total=lw+frac;
+        if(total>STUDY_WIDTH){lw=0;total=frac;}
+        unsigned start=total<=STUDY_WIDTH?(STUDY_WIDTH-total)/2:0,mid=start+lw+frac/2;
+        if(doc_visible(d,first)){
+            unsigned y=doc_y(d,first);
+            canvas_draw_str(c,mid-nw/2,y+8,e->num);
+            if(lw)canvas_draw_str(c,start,y+(doc_visible(d,first+1)?13:8),left);
+            canvas_draw_line(c,start+lw,y+10,start+lw+frac-1,y+10);
+        }
+        if(doc_visible(d,first+1)){unsigned y=doc_y(d,first+1);canvas_draw_str(c,mid-dw/2,y+8,e->den);}
+    }
+    d->row+=2;
+}
+static unsigned study_document(Canvas*c,Calculator*a){
+    StudyDocument d={c,0,a->study_page};const StudyLesson*l=study_lesson(a);
+    if(a->page==PageStudyDescription){
+        doc_line(&d,tr(a,"PRACTICAL USE","ZASTOSOWANIE"),false);
+        doc_text(&d,study_use(a));
+        doc_line(&d,tr(a,"WORKED EXAMPLE","PRZYKLAD / UWAGI"),false);
+        doc_text(&d,l->description[a->polish]);
+    }else{
+        for(unsigned i=0;i<l->n;++i)doc_equation(&d,&l->eq[i]);
+        doc_line(&d,tr(a,"LEGEND / UNITS","LEGENDA / JEDN."),false);
+        doc_text(&d,l->legend[a->polish]);
+    }
+    return d.row;
+}
+static unsigned study_scroll_max(Calculator*a){
+    unsigned rows=study_document(NULL,a);return rows>STUDY_VISIBLE?rows-STUDY_VISIBLE:0;
+}
+static void draw_study_document(Canvas*c,Calculator*a){
+    unsigned rows=study_document(NULL,a),max=rows>STUDY_VISIBLE?rows-STUDY_VISIBLE:0;
+    study_header(c,a->page==PageStudyDescription?tr(a,"EXAMPLE","PRZYKLAD"):tr(a,"FORMULA + LEGEND","WZOR I LEGENDA"),a->study_page,max+1);
+    study_document(c,a);study_scrollbar(c,a->study_page,rows);
+    study_footer(c,a->page==PageStudyDescription?tr(a,"Up/Down | OK: calc","Gora/dol | OK: licz"):tr(a,"Up/Down | OK: ex.","Gora/dol | OK: opis"));
 }
 static void draw(Canvas *c, void *ctx) {
     Calculator *app = ctx;
@@ -733,11 +761,9 @@ static void draw(Canvas *c, void *ctx) {
         draw_study_menu(c,app);
         break;
     case PageStudyFormula:
-        draw_study_formula(c,app);
-        break;
     case PageStudyLegend:
     case PageStudyDescription:
-        draw_study_text(c,app);
+        draw_study_document(c,app);
         break;
     case PageScienceMenu: {
         canvas_draw_str(c, 2, 8, tr(app, "SCIENCE (DEG)", "NAUKOWY (DEG)"));
@@ -1251,7 +1277,7 @@ static void evaluate(Calculator *app) {
         strcpy(app->result, calc_error(s));
 }
 static void study_begin_calculation(Calculator *app) {
-    app->action_index=3;
+    app->action_index=2;
     if(app->study_kind==StudyLab) lab_begin(app);
     else if(app->study_kind==StudyScience || app->study_kind==StudyAdvanced) {
         if(app->study_kind==StudyAdvanced)app->science_index=SciCount;
@@ -1292,16 +1318,13 @@ static void select_key(Calculator *app) {
     }
     case PageStudyAction:
         if(app->action_index==0)study_page_start(app,PageStudyFormula);
-        else if(app->action_index==1)study_page_start(app,PageStudyLegend);
-        else if(app->action_index==2)study_page_start(app,PageStudyDescription);
+        else if(app->action_index==1)study_page_start(app,PageStudyDescription);
         else study_begin_calculation(app);
         break;
     case PageStudyFormula:
     case PageStudyLegend:
     case PageStudyDescription:
-        if(app->study_page+1<study_pages(app))++app->study_page;
-        else if(app->page==PageStudyFormula){app->action_index=1;study_page_start(app,PageStudyLegend);}
-        else if(app->page==PageStudyLegend){app->action_index=2;study_page_start(app,PageStudyDescription);}
+        if(app->page!=PageStudyDescription){app->action_index=1;study_page_start(app,PageStudyDescription);}
         else study_begin_calculation(app);
         break;
     case PageScience:
@@ -1482,14 +1505,17 @@ static void navigate(Calculator *app, InputKey key) {
         unsigned *index=app->page==PageStudyGroups?&app->group_index:
                         app->page==PageStudyOps?&app->op_index:&app->action_index;
         unsigned count=app->page==PageStudyGroups?n:
-                       app->page==PageStudyOps?g[app->group_index].n:4;
+                       app->page==PageStudyOps?g[app->group_index].n:3;
         if(key==InputKeyUp)*index=(*index+count-1)%count;
         if(key==InputKeyDown)*index=(*index+1)%count;
         return;
     }
     if(app->page==PageStudyFormula||app->page==PageStudyLegend||app->page==PageStudyDescription){
-        if((key==InputKeyUp||key==InputKeyLeft)&&app->study_page>0)--app->study_page;
-        if((key==InputKeyDown||key==InputKeyRight)&&app->study_page+1<study_pages(app))++app->study_page;
+        unsigned max=study_scroll_max(app);
+        if(key==InputKeyUp&&app->study_page>0)--app->study_page;
+        if(key==InputKeyDown&&app->study_page<max)++app->study_page;
+        if(key==InputKeyLeft)app->study_page=app->study_page>4?app->study_page-4:0;
+        if(key==InputKeyRight)app->study_page=app->study_page+4<max?app->study_page+4:max;
         return;
     }
     if (app->page == PageTools || app->page == PageLab || app->page == PageScienceMenu) {
@@ -1599,7 +1625,9 @@ int32_t drmosfet_calculator_app(void *context) {
             prog_change_base(&app, event.key == InputKeyRight ? next_base(app.base)
                                                               : previous_base(app.base));
         } else if (event.type == InputTypeLong && event.key == InputKeyUp) {
-            if (app.page == PageTools)
+            if (app.page==PageStudyFormula || app.page==PageStudyLegend || app.page==PageStudyDescription)
+                navigate(&app,InputKeyUp);
+            else if (app.page == PageTools)
                 home(&app);
             else
                 open_tools(&app);

@@ -64,36 +64,51 @@ static void choose_menu(Calculator*a,unsigned index,Canvas*c) {
  for(unsigned i=0;i<index;i++)navigate(a,InputKeyDown);
  assert(a->menu==index);check_screen(a,c);select_key(a);
 }
-static void check_lesson_pages(Calculator*a,Canvas*c,bool calculate) {
+static bool scrollbar(Canvas*c){
+ for(unsigned i=0;i<c->lines;i++)if(c->lx1[i]==127&&c->lx2[i]==127&&c->ly1[i]==12&&c->ly2[i]==51)return true;
+ return false;
+}
+static void check_document(Calculator*a,Canvas*c,bool formula){
+ unsigned max=study_scroll_max(a);bool heading=false,examples=false;
+ unsigned bars=0;bool saw_num[7]={0},saw_den[7]={0};
+ const StudyLesson*l=study_lesson(a);
+ for(unsigned row=0;row<=max;row++){
+  assert(a->study_page==row);check_screen(a,c);
+  if(max)assert(scrollbar(c));
+  for(unsigned j=0;j<c->lines;j++)if(c->ly1[j]==c->ly2[j]&&c->ly1[j]>=12&&c->ly1[j]<=52&&c->lx2[j]>c->lx1[j]+3)++bars;
+  for(unsigned i=0;i<l->n&&formula;i++)if(l->eq[i].den){
+   saw_num[i]|=contains(c,l->eq[i].num);saw_den[i]|=contains(c,l->eq[i].den);
+  }
+  heading|=contains(c,a->polish?"LEGENDA / JEDN.":"LEGEND / UNITS");
+  examples|=contains(c,a->polish?"PRZYKLAD / UWAGI":"WORKED EXAMPLE");
+  navigate(a,InputKeyDown);
+ }
+ assert(a->study_page==max);
+ if(formula){
+  assert(heading);
+  for(unsigned i=0;i<l->n;i++)if(l->eq[i].den){assert(saw_num[i]&&saw_den[i]);++checked_fractions;}
+  unsigned expected=0;for(unsigned i=0;i<l->n;i++)if(l->eq[i].den)++expected;assert(bars>=expected);
+ }else assert(examples);
+ navigate(a,InputKeyRight);assert(a->study_page==max);
+ while(a->study_page)navigate(a,InputKeyUp);
+ navigate(a,InputKeyLeft);assert(a->study_page==0);
+ check_screen(a,c);
+ if(max){navigate(a,InputKeyRight);assert(a->study_page==(max<4?max:4));navigate(a,InputKeyLeft);assert(a->study_page==0);}
+}
+static void check_lesson_pages(Calculator*a,Canvas*c,bool calculate){
  assert(a->page==PageStudyAction&&a->action_index==0);
  check_screen(a,c);
- assert(contains(c,a->polish?"Wzor":"Formula"));
- assert(contains(c,a->polish?"Legenda / jednostki":"Legend / units"));
+ assert(contains(c,a->polish?"Wzor i legenda":"Formula + legend"));
  assert(contains(c,a->polish?"Opis / przyklad":"Description / example"));
  assert(contains(c,a->polish?"Oblicz":"Calculate"));
- // Going back from the lesson restores exactly its action selection.
  select_key(a);assert(a->page==PageStudyFormula);check_screen(a,c);
  back(a);assert(a->page==PageStudyAction&&a->action_index==0);
  select_key(a);
- while(a->page==PageStudyFormula){
-  const StudyEquation*e=&study_lesson(a)->eq[a->study_page];
-  check_screen(a,c);
-  if(e->den) {
-   bool bar=false;
-   for(unsigned j=0;j<c->lines;j++) if(c->ly1[j]==c->ly2[j]&&(c->ly1[j]==31||c->ly1[j]==32)&&c->lx2[j]>c->lx1[j]+3)bar=true;
-   assert(bar);++checked_fractions;
-   assert(contains(c,e->num));assert(contains(c,e->den));
-  }
-  select_key(a);
- }
- assert(a->page==PageStudyLegend);
- while(a->page==PageStudyLegend){check_screen(a,c);select_key(a);}
- assert(a->page==PageStudyDescription);
- while(a->page==PageStudyDescription){
-  check_screen(a,c);
-  if(!calculate && a->study_page+1==study_pages(a)){back(a);return;}
-  select_key(a);
- }
+ check_document(a,c,true);
+ select_key(a);assert(a->page==PageStudyDescription&&a->action_index==1);
+ check_document(a,c,false);
+ if(!calculate){back(a);return;}
+ select_key(a);
 }
 static void test_family(Calculator*a,Canvas*c,unsigned category,unsigned enum_cat,bool sci,bool *visited){
  choose_menu(a,category,c);assert(a->page==PageStudyGroups&&a->study_category==enum_cat);
@@ -117,7 +132,7 @@ static void test_family(Calculator*a,Canvas*c,unsigned category,unsigned enum_ca
      fprintf(stderr,"id %u got %s expected %s\n",id,sci?a->science_text[0]:a->lab_result,t->w);assert(0);
    }
    check_screen(a,c);++checked_forms;
-   back(a);assert(a->page==PageStudyAction&&a->action_index==3);
+   back(a);assert(a->page==PageStudyAction&&a->action_index==2);
    back(a);assert(a->page==PageStudyOps&&a->op_index==j);
    navigate(a,InputKeyDown);
   }
@@ -176,7 +191,7 @@ static void test_study_locale(bool pl) {
  handle_ok(&a,InputTypePress);handle_ok(&a,InputTypeShort);handle_ok(&a,InputTypeRelease);
  assert(a.page==PageCalc&&a.row==2&&a.col==5&&!strcmp(a.result,"3"));
  puts(pl?"PASS PL: roots and long OK":"PASS EN: roots and long OK");
- printf("PASS %s: all 62 study actions, multi-page fractions/legends/descriptions, results and back-navigation, SMD/base/raw calculator\n",pl?"PL":"EN");
+ printf("PASS %s: all 62 study actions, scrolling combined formulas/legends and contextual examples, results and back-navigation, SMD/base/raw calculator\n",pl?"PL":"EN");
 }
 int main(void){
  test_study_locale(false);test_study_locale(true);

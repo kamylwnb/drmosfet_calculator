@@ -2,7 +2,10 @@
 
 A pocket calculator for Flipper Zero, built for electronics work and everyday mathematics.
 
-![Calculator](screenshots/calculator-28.png)
+![Calculator](screenshots/calculator-29.png)
+
+![Scrollable formula and legend](screenshots/study-scroll-29.png)
+![Practical example](screenshots/study-example-scroll-29.png)
 
 This repository contains the calculator source and build instructions. Build from the repository root with uFBT.
 
@@ -19,7 +22,7 @@ This repository contains the calculator source and build instructions. Build fro
 
 ## Study menu
 
-See [Study menu](docs/study-design.md) for the new category tree, mathematical fraction display, legends, examples and guided calculation.
+See [Study menu](docs/study-design.md) for the category tree, scrolling mathematical formulas and legends, practical examples and guided calculation.
 
 ## Controls
 

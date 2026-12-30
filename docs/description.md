@@ -11,7 +11,7 @@ A scientific calculator and electronics toolbox for Flipper Zero.
 - Resistor and capacitor marking decoder.
 - Decimal, hexadecimal and binary conversion.
 - English and Polish interfaces.
-- Dedicated study menus for each calculation: formula with stacked fractions, symbol legend/units, worked example and a guided calculator.
+- Dedicated study menus: a combined scrollable formula and symbol/unit legend with stacked fractions, practical examples, and guided calculation.
 
 Use the direction buttons and OK to enter a calculation. Select = and press OK to evaluate. Hold OK (or Up) to open the tools menu. The radical keys enter sqrt( and cbrt( in the expression. In calculation forms, = advances to the next step or result; UNIT changes units.
 
