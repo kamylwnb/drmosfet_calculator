@@ -53,6 +53,10 @@ Hold OK, then select Heat (Cieplo). Select Aquarium/water temperature rise, kett
 - Quick 80 W/m2 is an **illustrative arithmetic assumption**, not a universal design value. Custom area form allows a known specific heat-load rate W/m2. Accurate heater sizing needs fabric and ventilation losses, design weather and local standards.
 - Energy E=P*t/3600 Wh. Example: 1.5 kW for 10 minutes = 250 Wh.
 
+## SD study assets (3.1)
+
+Full PL/EN study text is bundled in a single FAP asset extracted by the firmware at launch. Only the selected document's text is cached (two fixed 256-byte buffers), while formulas and calculations remain available even if the asset is missing or damaged. To update the study text, edit `study.h`/`study_uses.h` and run `python tools/generate_study_asset.py`. The `--check` option verifies that the committed `assets/study.bin` matches authoring text. The indexed little-endian format has bounds checks and a per-record checksum. See [asset format and tests](docs/study-assets-3.1.md).
+
 ## Build and tests
 
 Install [uFBT](https://github.com/flipperdevices/flipperzero-ufbt) and run ufbt from the repository root.
@@ -63,7 +67,7 @@ For the portable calculation tests:
 
 Host-side UI navigation test (mock canvas, both languages):
 
-    cc -std=c11 -I. -Itests/ui_stubs calc.c lab.c tests/test_ui.c -o ui_test
+    cc -std=c11 -I. -Itests/ui_stubs calc.c lab.c study_asset.c tests/test_ui.c -o ui_test
     ./ui_test
 
 This test drives the application navigation and keypad handlers and checks text placement using approximate font metrics. It is not a hardware display test.

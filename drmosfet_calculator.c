@@ -1,7 +1,7 @@
 #include "calc.h"
 #include "lab.h"
 #include "study.h"
-#include "study_uses.h"
+#include "study_asset.h"
 #include <furi.h>
 #include <gui/gui.h>
 #include <input/input.h>
@@ -39,6 +39,9 @@ typedef struct {
     StudyKind study_kind;
     StudyCategory study_category;
     unsigned group_index, op_index, action_index, study_page;
+    unsigned text_ordinal;
+    bool text_cached, text_ok, text_polish, text_example;
+    char text_first[STUDY_RECORD_CAP], text_second[STUDY_RECORD_CAP];
     unsigned menu, formula, field, base, result_base, unit_choice;
     bool smd_cap;
     bool physics, thermal;
@@ -578,9 +581,32 @@ static const char *study_title(Calculator *app) {
     if (app->study_kind == StudySmdC) return tr(app, "SMD capacitor", "Kondensator SMD");
     return tr(app, "Expressions", "Wyrazenia");
 }
+_Static_assert(LAB_COUNT+SciCount+4==STUDY_LESSONS,"asset lesson count");
+static unsigned study_ordinal(const Calculator*a){
+    switch(a->study_kind){
+    case StudyLab:return a->formula;
+    case StudyScience:return LAB_COUNT+a->science_index;
+    case StudyProg:return LAB_COUNT+SciCount;
+    case StudySmdR:return LAB_COUNT+SciCount+1;
+    case StudySmdC:return LAB_COUNT+SciCount+2;
+    default:return LAB_COUNT+SciCount+3;
+    }
+}
+static void study_prepare_text(Calculator*a){
+    unsigned ordinal=study_ordinal(a);bool example=a->page==PageStudyDescription;
+    if(a->text_cached&&a->text_ordinal==ordinal&&a->text_polish==a->polish&&a->text_example==example)return;
+    a->text_ordinal=ordinal;a->text_polish=a->polish;a->text_example=example;a->text_cached=true;
+    a->text_ok=study_asset_load(ordinal,a->polish,example,a->text_first,a->text_second);
+    if(!a->text_ok){
+        strcpy(a->text_first,tr(a,"SD text unavailable.\nCalc still works.","Brak tekstu na SD.\nObliczenia dzialaja."));
+        a->text_second[0]=0;
+    }
+}
 static void study_page_start(Calculator *app, Page page) {
     app->page = page;
     app->study_page = 0;
+    app->text_cached=false;
+    study_prepare_text(app);
 }
 static void study_select_operation(Calculator *app, unsigned id) {
     if (app->study_category == CatScience) {
@@ -698,17 +724,6 @@ static void doc_text(StudyDocument*d,const char*p){
         if(end)p=end+1;
     }
 }
-static const char*study_use(const Calculator*a){
-    unsigned k=a->polish;
-    switch(a->study_kind){
-    case StudyLab:return study_lab_use[a->formula][k];
-    case StudyScience:return study_science_use[a->science_index][k];
-    case StudyProg:return study_generic_use[0][k];
-    case StudySmdR:return study_generic_use[1][k];
-    case StudySmdC:return study_generic_use[2][k];
-    default:return study_generic_use[3][k];
-    }
-}
 static void doc_equation(StudyDocument*d,const StudyEquation*e){
     char left[24],eq[64];snprintf(left,sizeof left,"%s%s",e->lhs,e->lhs[0]?" = ":"");
     if(!e->den){
@@ -738,15 +753,16 @@ static void doc_equation(StudyDocument*d,const StudyEquation*e){
 }
 static unsigned study_document(Canvas*c,Calculator*a){
     StudyDocument d={c,0,a->study_page};const StudyLesson*l=study_lesson(a);
+    study_prepare_text(a);
     if(a->page==PageStudyDescription){
         doc_line(&d,tr(a,"PRACTICAL USE","ZASTOSOWANIE"),false);
-        doc_text(&d,study_use(a));
+        doc_text(&d,a->text_first);
         doc_line(&d,tr(a,"WORKED EXAMPLE","PRZYKLAD / UWAGI"),false);
-        doc_text(&d,l->description[a->polish]);
+        doc_text(&d,a->text_second);
     }else{
         for(unsigned i=0;i<l->n;++i)doc_equation(&d,&l->eq[i]);
         doc_line(&d,tr(a,"LEGEND / UNITS","LEGENDA / JEDN."),false);
-        doc_text(&d,l->legend[a->polish]);
+        doc_text(&d,a->text_first);
     }
     return d.row;
 }

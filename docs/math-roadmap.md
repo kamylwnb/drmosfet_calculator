@@ -24,7 +24,7 @@ Keep existing calculator capabilities and progressively add tested operations. T
 ## RAM strategy (proposed)
 
 - Keep shared, small calculation engines, avoid duplicated formula solvers. Fixed-size reusable buffers and on-demand workspaces.
-- Move bulky bilingual formula/legend/example text into indexed SD application assets, read one page at a time; preserve PL/EN and offline operation. This needs a prototype with file errors, fallback behavior, scroll performance and asset packaging tests before replacing embedded assets.
+- 3.1 migrates bilingual legend/example/use text into an indexed SD asset; fixed-size cached records, one packaged FAP, compiled formulas and calculations retained. See [SD asset format](study-assets-3.1.md) and release QA for measured savings.
 - If heavy solvers are needed, investigate loading a **single** dynamic plugin at a time, freeing it before opening another module. One user-visible app catalog entry; performance and memory overhead must be measured first.
 - Each release: measure CLI `free` with the app closed and running, repeat during representative worst-case operations; record free heap, largest free block, launch/exit and the variation. Preliminary safety targets are >=32 KiB free heap and >=16 KiB largest free block under tested operation. These are engineering budgets, not firmware guarantees; if they are missed, optimize before installing.
 - FAP file size on SD is not RAM consumption. Current 2.9 baseline actual hardware: free 127832 B before launch, 57848 B running, 69984 B difference; largest free block 23400 B while running (Momentum mntm-012, heap total 189648 B). See physical 3.0 report for the new measurements.

@@ -1,4 +1,5 @@
 #pragma once
+#define STUDY_ASSET_HOST 1
 #include <stdbool.h>
 typedef struct{int unused;} Storage;
 typedef struct{int unused;} File;
